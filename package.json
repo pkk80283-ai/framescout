@@ -1,0 +1,17 @@
+{
+  "name": "framescour",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FrameScout · AI 摄影踩点地图",
+  "scripts": {
+    "dev:web": "cd apps/web && npm run dev",
+    "dev:api": "cd apps/api && npm run dev",
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:web\"",
+    "install:all": "cd apps/web && npm install && cd ../api && npm install",
+    "build:web": "cd apps/web && npm run build",
+    "build:api": "cd apps/api && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1"
+  }
+}

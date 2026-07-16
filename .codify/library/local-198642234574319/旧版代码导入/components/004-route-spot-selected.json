@@ -1,0 +1,13 @@
+{
+  "id": "11:5623",
+  "name": "Route / Spot Selected",
+  "description": "",
+  "size": [358, 80],
+  "props": {
+    "地点名称": "柳浪闻莺",
+    "场景类型": "自然园林 · 水景",
+    "推荐分数": "94"
+  },
+  "slots": [],
+  "instance_swap": {}
+}

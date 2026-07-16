@@ -1,0 +1,19 @@
+# 所有子项目的依赖和构建文件
+**/node_modules/
+**/dist/
+**/.vite/
+**/*.tsbuildinfo
+
+# 所有环境变量和密钥
+**/.env
+**/.env.*
+!**/.env.example
+*.local
+
+# 日志文件
+*.log
+.minimal-vite-*
+
+# 系统文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+{
+  "id": "11:6013",
+  "name": "Route / Primary Action",
+  "description": "",
+  "size": [358, 52],
+  "props": {
+    "按钮文字": "开始路线"
+  },
+  "slots": [],
+  "instance_swap": {}
+}

@@ -1,0 +1,566 @@
+[
+  {
+    "id": "3:0287",
+    "collection": "基础",
+    "name": "基础色板/中性/000",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#ffffff"
+      }
+    ]
+  },
+  {
+    "id": "3:0288",
+    "collection": "基础",
+    "name": "基础色板/中性/050",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#f5f5f7"
+      }
+    ]
+  },
+  {
+    "id": "3:0289",
+    "collection": "基础",
+    "name": "基础色板/中性/100",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#ebebed"
+      }
+    ]
+  },
+  {
+    "id": "3:0290",
+    "collection": "基础",
+    "name": "基础色板/中性/200",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#e5e5ea"
+      }
+    ]
+  },
+  {
+    "id": "3:0291",
+    "collection": "基础",
+    "name": "基础色板/中性/400",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#aeaeb5"
+      }
+    ]
+  },
+  {
+    "id": "3:0292",
+    "collection": "基础",
+    "name": "基础色板/中性/500",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#98989e"
+      }
+    ]
+  },
+  {
+    "id": "3:0293",
+    "collection": "基础",
+    "name": "基础色板/中性/600",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#74747c"
+      }
+    ]
+  },
+  {
+    "id": "3:0294",
+    "collection": "基础",
+    "name": "基础色板/中性/700",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#6e6e77"
+      }
+    ]
+  },
+  {
+    "id": "3:0295",
+    "collection": "基础",
+    "name": "基础色板/中性/800",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#636369"
+      }
+    ]
+  },
+  {
+    "id": "3:0296",
+    "collection": "基础",
+    "name": "基础色板/中性/900",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#1a1a1e"
+      }
+    ]
+  },
+  {
+    "id": "3:0297",
+    "collection": "基础",
+    "name": "基础色板/地图/背景",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#0a0a0f"
+      }
+    ]
+  },
+  {
+    "id": "3:0298",
+    "collection": "基础",
+    "name": "基础色板/地图/表面",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#1c1c22"
+      }
+    ]
+  },
+  {
+    "id": "3:0299",
+    "collection": "基础",
+    "name": "基础色板/蓝色/选中",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#2997ff"
+      }
+    ]
+  },
+  {
+    "id": "3:0300",
+    "collection": "基础",
+    "name": "基础色板/蓝色/路线",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#62b0ff"
+      }
+    ]
+  },
+  {
+    "id": "3:0301",
+    "collection": "基础",
+    "name": "基础色板/红色/警告",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#ff453a"
+      }
+    ]
+  },
+  {
+    "id": "3:0302",
+    "collection": "基础",
+    "name": "基础色板/橙色/最高分",
+    "type": "COLOR",
+    "mode": [
+      {
+        "name": "默认",
+        "value": "#ff9f0a"
+      }
+    ]
+  },
+  {
+    "id": "3:0303",
+    "collection": "基础",
+    "name": "规范尺寸/xs",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 4
+      }
+    ]
+  },
+  {
+    "id": "3:0304",
+    "collection": "基础",
+    "name": "规范尺寸/sm",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 8
+      }
+    ]
+  },
+  {
+    "id": "3:0305",
+    "collection": "基础",
+    "name": "规范尺寸/md",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 12
+      }
+    ]
+  },
+  {
+    "id": "3:0306",
+    "collection": "基础",
+    "name": "规范尺寸/lg",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 16
+      }
+    ]
+  },
+  {
+    "id": "3:0307",
+    "collection": "基础",
+    "name": "规范尺寸/xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 24
+      }
+    ]
+  },
+  {
+    "id": "3:0308",
+    "collection": "基础",
+    "name": "规范尺寸/2xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 32
+      }
+    ]
+  },
+  {
+    "id": "3:0309",
+    "collection": "基础",
+    "name": "规范尺寸/3xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 48
+      }
+    ]
+  },
+  {
+    "id": "3:0310",
+    "collection": "基础",
+    "name": "规范尺寸/4xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 64
+      }
+    ]
+  },
+  {
+    "id": "3:0311",
+    "collection": "基础",
+    "name": "规范字号/xs",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 11
+      }
+    ]
+  },
+  {
+    "id": "3:0312",
+    "collection": "基础",
+    "name": "规范字号/sm",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 12
+      }
+    ]
+  },
+  {
+    "id": "3:0313",
+    "collection": "基础",
+    "name": "规范字号/md",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 13
+      }
+    ]
+  },
+  {
+    "id": "3:0314",
+    "collection": "基础",
+    "name": "规范字号/lg",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 15
+      }
+    ]
+  },
+  {
+    "id": "3:0315",
+    "collection": "基础",
+    "name": "规范字号/xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 17
+      }
+    ]
+  },
+  {
+    "id": "3:0316",
+    "collection": "基础",
+    "name": "规范字号/2xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 22
+      }
+    ]
+  },
+  {
+    "id": "3:0317",
+    "collection": "基础",
+    "name": "规范字号/3xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 32
+      }
+    ]
+  },
+  {
+    "id": "3:0318",
+    "collection": "基础",
+    "name": "规范字号/4xl",
+    "type": "NUMBER",
+    "mode": [
+      {
+        "name": "默认",
+        "value": 40
+      }
+    ]
+  },
+  {
+    "id": "3:0323",
+    "collection": "语义",
+    "name": "颜色/Light/页面背景",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/000"
+      }
+    ]
+  },
+  {
+    "id": "3:0327",
+    "collection": "语义",
+    "name": "颜色/Light/Surface",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/050"
+      }
+    ]
+  },
+  {
+    "id": "3:0331",
+    "collection": "语义",
+    "name": "颜色/Light/一级文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/900"
+      }
+    ]
+  },
+  {
+    "id": "3:0335",
+    "collection": "语义",
+    "name": "颜色/Light/二级文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/700"
+      }
+    ]
+  },
+  {
+    "id": "3:0339",
+    "collection": "语义",
+    "name": "颜色/Light/弱化文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/400"
+      }
+    ]
+  },
+  {
+    "id": "3:0343",
+    "collection": "语义",
+    "name": "颜色/Light/细线描边",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/200"
+      }
+    ]
+  },
+  {
+    "id": "3:0347",
+    "collection": "语义",
+    "name": "颜色/Dark/地图背景",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/地图/背景"
+      }
+    ]
+  },
+  {
+    "id": "3:0351",
+    "collection": "语义",
+    "name": "颜色/Dark/地图Surface",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/地图/表面"
+      }
+    ]
+  },
+  {
+    "id": "3:0355",
+    "collection": "语义",
+    "name": "颜色/Dark/一级文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/050"
+      }
+    ]
+  },
+  {
+    "id": "3:0359",
+    "collection": "语义",
+    "name": "颜色/Dark/二级文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/500"
+      }
+    ]
+  },
+  {
+    "id": "3:0363",
+    "collection": "语义",
+    "name": "颜色/Dark/弱化文字",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/中性/800"
+      }
+    ]
+  },
+  {
+    "id": "3:0367",
+    "collection": "语义",
+    "name": "颜色/Accent/选中蓝",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/蓝色/选中"
+      }
+    ]
+  },
+  {
+    "id": "3:0371",
+    "collection": "语义",
+    "name": "颜色/Accent/路线蓝",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/蓝色/路线"
+      }
+    ]
+  },
+  {
+    "id": "3:0375",
+    "collection": "语义",
+    "name": "颜色/Accent/警告红",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/红色/警告"
+      }
+    ]
+  },
+  {
+    "id": "3:0379",
+    "collection": "语义",
+    "name": "颜色/Accent/最高推荐分暖橙",
+    "type": "PAINT",
+    "mode": [
+      {
+        "name": "默认",
+        "reference": "基础色板/橙色/最高分"
+      }
+    ]
+  }
+]

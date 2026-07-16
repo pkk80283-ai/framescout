@@ -1,0 +1,13 @@
+{
+  "id": "11:5200",
+  "name": "Route / Spot Unselected",
+  "description": "",
+  "size": [358, 80],
+  "props": {
+    "地点名称": "曲院风荷",
+    "场景类型": "荷塘 · 古典园林",
+    "推荐分数": "84"
+  },
+  "slots": [],
+  "instance_swap": {}
+}

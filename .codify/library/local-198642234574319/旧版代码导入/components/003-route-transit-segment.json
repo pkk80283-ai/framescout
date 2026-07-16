@@ -1,0 +1,13 @@
+{
+  "id": "11:5493",
+  "name": "Route / Transit Segment",
+  "description": "",
+  "size": [358, 72],
+  "props": {
+    "出行方式": "步行",
+    "时间距离": "18 分钟 · 1.3 km",
+    "路线说明": "柳浪闻莺 → 杨公堤"
+  },
+  "slots": [],
+  "instance_swap": {}
+}

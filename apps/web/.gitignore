@@ -1,0 +1,9 @@
+# 本地环境变量与密钥
+.env
+.env.*
+!.env.example
+*.local
+
+# 构建与依赖
+node_modules/
+dist/

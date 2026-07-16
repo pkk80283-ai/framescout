@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-07-13T19:01:58.684Z",
+  "libraries": [
+    {
+      "id": "local-198642234574319",
+      "name": "旧版代码导入",
+      "displayName": "当前文件",
+      "slug": "旧版代码导入",
+      "type": "local",
+      "documentId": "198642234574319",
+      "documentName": "旧版代码导入",
+      "variableCount": 47,
+      "updatedAt": "2026-07-13T19:01:58.684Z",
+      "indexPath": "local-198642234574319\\旧版代码导入\\index.md",
+      "componentCount": 0,
+      "iconCount": 0
+    }
+  ]
+}

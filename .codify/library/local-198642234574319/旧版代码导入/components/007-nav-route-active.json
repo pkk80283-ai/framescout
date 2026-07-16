@@ -1,0 +1,11 @@
+{
+  "id": "11:6059",
+  "name": "Nav / Route Active",
+  "description": "",
+  "size": [98, 60],
+  "props": {
+    "导航文字": "路线"
+  },
+  "slots": [],
+  "instance_swap": {}
+}
