@@ -6,6 +6,7 @@ interface Props {
   onFilesChange: (files: File[], previews: string[]) => void;
   maxFiles?: number;
   minFiles?: number;
+  onValidationError?: (message: string | null) => void;
 }
 
 export default function ImageUploader({
@@ -13,23 +14,36 @@ export default function ImageUploader({
   previews,
   onFilesChange,
   maxFiles = 9,
-  minFiles = 3,
+  minFiles = 1,
+  onValidationError,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
   function addFiles(fileList: FileList | null) {
     if (!fileList) return;
-    const accepted = Array.from(fileList)
-      .filter((file) => file.type.startsWith('image/'))
-      .slice(0, maxFiles - files.length);
+    const selected = Array.from(fileList);
+    const supported = selected.filter((file) =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type),
+    );
+    const remainingSlots = Math.max(0, maxFiles - files.length);
+    const accepted = supported.slice(0, remainingSlots);
     const nextPreviews = accepted.map((file) => URL.createObjectURL(file));
     onFilesChange([...files, ...accepted], [...previews, ...nextPreviews]);
+
+    if (supported.length > remainingSlots) {
+      onValidationError?.(`最多上传 ${maxFiles} 张照片`);
+    } else if (supported.length !== selected.length) {
+      onValidationError?.('仅支持 JPG、PNG、WEBP 图片');
+    } else {
+      onValidationError?.(null);
+    }
     if (inputRef.current) inputRef.current.value = '';
   }
 
   function removeFile(index: number) {
     URL.revokeObjectURL(previews[index]);
+    onValidationError?.(null);
     onFilesChange(
       files.filter((_, fileIndex) => fileIndex !== index),
       previews.filter((_, fileIndex) => fileIndex !== index),

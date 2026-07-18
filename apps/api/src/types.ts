@@ -1,3 +1,5 @@
+export type SceneCategory = 'auto' | 'lake' | 'forest' | 'city' | 'architecture' | 'indoor';
+
 export interface SceneAnalysis {
   sceneTypes: string[];
   backgroundElements: string[];

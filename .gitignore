@@ -3,6 +3,8 @@
 **/dist/
 **/.vite/
 **/*.tsbuildinfo
+**/playwright-report/
+**/test-results/
 
 # 所有环境变量和密钥
 **/.env

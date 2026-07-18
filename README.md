@@ -16,17 +16,17 @@ npm install
 npm run install:all
 ```
 
-### 2. 配置环境变量（可选）
+### 2. 配置环境变量
 
 ```bash
 # 前端（可选：高德地图 JS API Key）
 cp apps/web/.env.example apps/web/.env
 
-# 后端（可选：OpenAI API Key + 高德 Web API Key）
+# 后端（OpenAI API Key + 可选的高德 Web API Key）
 cp apps/api/.env.example apps/api/.env
 ```
 
-**不需要任何 API Key 也能跑完整 Demo！** 没有 Key 时系统自动使用 mock 数据。
+图片分析必须在 API 服务端配置 `OPENAI_API_KEY`。未配置时接口明确返回 503，不会返回 Mock 分析。
 
 ### 3. 启动
 
@@ -41,7 +41,7 @@ npm run dev
 ### 4. 演示流程
 
 1. 打开 http://localhost:5173
-2. 上传 3-9 张样片（任意图片即可，mock 模式下不真正分析）
+2. 上传 1-9 张 JPG、PNG 或 WEBP 样片
 3. 点击「开始智能踩点」→ 看到 AI 分析结果
 4. 点击「查看推荐地点」→ 看到杭州 25 个地点的推荐列表和地图
 5. 点击任意地点 → 看到详情（评分、推荐理由、照片墙）
@@ -94,8 +94,8 @@ framescour/
 - 响应式设计 + 底部导航栏
 - 完整 TypeScript 类型系统
 
-### 🔶 Mock 数据（配置 Key 后升级为真实）
-- AI 场景分析：返回预设分析结果，模拟 1.5-2.5 秒延迟
+### 🔶 本地数据与可选服务
+- AI 场景分析：始终通过已配置的 OpenAI Vision 服务真实读取全部图片
 - 地图渲染：使用 CSS 卡片布局模拟地图点位分布（配置 `VITE_AMAP_KEY` 后显示真实高德地图）
 - 高德 POI 搜索：使用本地 `hangzhouSpots.ts` 数据评分推荐
 - 路线规划：基于 Haversine 距离公式估算
@@ -124,10 +124,21 @@ VITE_API_BASE_URL=http://localhost:3001
 
 ### 后端 (`apps/api/.env`)
 ```env
-OPENAI_API_KEY=          # OpenAI API Key（可选）
+OPENAI_API_KEY=          # OpenAI API Key（必填，只能配置在后端）
 AMAP_WEB_KEY=            # 高德地图 Web API Key（可选）
 PORT=3001
+ALLOWED_ORIGINS=http://localhost:5173,https://papaya-jelly-6bedfe.netlify.app
 ```
+
+### 生产部署
+
+仓库根目录的 `render.yaml` 用于部署独立 API，`netlify.toml` 用于构建 Web。API 部署完成后，在 Netlify 的生产环境变量中配置：
+
+```env
+VITE_API_BASE_URL=https://你的-api-域名
+```
+
+该变量在 Vite 构建时写入前端，所以修改后必须重新触发 Netlify 生产构建。`OPENAI_API_KEY` 只配置在 API 平台，不能使用 `VITE_` 前缀。
 
 ---
 

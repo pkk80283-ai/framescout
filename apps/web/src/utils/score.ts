@@ -525,8 +525,9 @@ export function generateReasons(
   const reasons: string[] = [];
 
   if (score.sceneMatch > 0.3) {
+    const spotSceneTerms = [...spot.sceneTypes, ...spot.suitableFor];
     const matched = analysis.sceneTypes.filter((s) =>
-      spot.sceneTypes.some((ss) => termsMatch(s, ss))
+      spotSceneTerms.some((term) => termsMatch(s, term))
     );
     if (matched.length > 0) {
       reasons.push(`场景类型匹配：${matched.join('、')}`);

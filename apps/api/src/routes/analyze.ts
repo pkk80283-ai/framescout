@@ -1,42 +1,126 @@
-import { Router, Request, Response } from 'express';
+import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
-import { analyzeImagesWithAI } from '../services/openaiVision';
+import {
+  AnalysisConfigurationError,
+  AnalysisProviderError,
+  analyzeImagesWithAI,
+  type VisionImage,
+} from '../services/openaiVision';
+import type { SceneCategory } from '../types';
 
-const router = Router();
+const SUPPORTED_MIME_TYPES = new Set<VisionImage['mimeType']>([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const SCENE_CATEGORIES = new Set<SceneCategory>([
+  'auto',
+  'lake',
+  'forest',
+  'city',
+  'architecture',
+  'indoor',
+]);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 9 }, // 10MB per file, max 9 files
+  limits: { fileSize: 10 * 1024 * 1024, files: 9 },
+  fileFilter: (_req, file, callback) => {
+    if (!SUPPORTED_MIME_TYPES.has(file.mimetype as VisionImage['mimeType'])) {
+      callback(new Error('仅支持 JPG、PNG、WEBP 图片'));
+      return;
+    }
+    callback(null, true);
+  },
 });
 
-/**
- * POST /api/analyze
- * Accept 3-9 images, returns structured scene analysis.
- */
-router.post('/', upload.array('images', 9), async (req: Request, res: Response) => {
-  try {
-    const files = req.files as Express.Multer.File[] | undefined;
+export type AnalyzeImages = typeof analyzeImagesWithAI;
 
-    if (!files || files.length < 3) {
-      res.status(400).json({
-        success: false,
-        error: '请上传至少 3 张图片',
-      });
+function isSceneCategory(value: unknown): value is SceneCategory {
+  return typeof value === 'string' && SCENE_CATEGORIES.has(value as SceneCategory);
+}
+
+function hasExpectedSignature(file: Express.Multer.File): boolean {
+  const { buffer, mimetype } = file;
+  if (mimetype === 'image/jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimetype === 'image/png') {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  }
+  if (mimetype === 'image/webp') {
+    return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+
+function uploadImages(req: Request, res: Response, next: NextFunction): void {
+  upload.array('images', 9)(req, res, (error: unknown) => {
+    if (!error) {
+      next();
+      return;
+    }
+    if (error instanceof multer.MulterError) {
+      const message = error.code === 'LIMIT_FILE_COUNT'
+        ? '最多上传 9 张图片'
+        : error.code === 'LIMIT_FILE_SIZE'
+          ? '单张图片不能超过 10MB'
+          : '图片上传参数无效';
+      res.status(400).json({ success: false, error: message });
+      return;
+    }
+    res.status(400).json({
+      success: false,
+      error: error instanceof Error ? error.message : '图片上传参数无效',
+    });
+  });
+}
+
+export function createAnalyzeRouter(analyzeImages: AnalyzeImages = analyzeImagesWithAI): Router {
+  const router = Router();
+
+  router.post('/', uploadImages, async (req: Request, res: Response) => {
+    const files = req.files as Express.Multer.File[] | undefined;
+    if (!files || files.length < 1) {
+      res.status(400).json({ success: false, error: '请上传至少 1 张图片' });
+      return;
+    }
+    if (files.length > 9) {
+      res.status(400).json({ success: false, error: '最多上传 9 张图片' });
+      return;
+    }
+    if (files.some((file) => file.buffer.length === 0 || !hasExpectedSignature(file))) {
+      res.status(400).json({ success: false, error: '图片内容无效或格式与声明不一致' });
       return;
     }
 
-    console.log(`[analyze] Processing ${files.length} images...`);
+    const sceneCategory = req.body.sceneCategory || 'auto';
+    if (!isSceneCategory(sceneCategory)) {
+      res.status(400).json({ success: false, error: 'sceneCategory 无效' });
+      return;
+    }
 
-    const buffers = files.map((f) => f.buffer);
-    const analysis = await analyzeImagesWithAI(buffers);
+    try {
+      const images = files.map((file): VisionImage => ({
+        buffer: file.buffer,
+        mimeType: file.mimetype as VisionImage['mimeType'],
+      }));
+      const analysis = await analyzeImages(images, sceneCategory);
+      res.json({ success: true, analysis });
+    } catch (error) {
+      console.error('[analyze] Error:', error);
+      if (error instanceof AnalysisConfigurationError) {
+        res.status(503).json({ success: false, error: '分析服务尚未配置' });
+        return;
+      }
+      if (error instanceof AnalysisProviderError) {
+        res.status(502).json({ success: false, error: '视觉分析服务暂时不可用，请重试' });
+        return;
+      }
+      res.status(500).json({ success: false, error: '分析失败，请重试' });
+    }
+  });
 
-    res.json({ success: true, analysis });
-  } catch (error) {
-    console.error('[analyze] Error:', error);
-    res.status(500).json({
-      success: false,
-      error: '分析失败，请重试',
-    });
-  }
-});
+  return router;
+}
 
-export default router;
+export default createAnalyzeRouter();

@@ -1,4 +1,90 @@
-import type { RouteOption, MultiStopRoute, HangzhouSpot, RecommendedSpot } from '../types';
+import type { RouteOption, MultiStopRoute, RecommendedSpot } from '../types';
+import { buildApiUrl } from './apiConfig';
+
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function hydrateBackendMultiRoute(
+  value: unknown,
+  requestedSpots: RecommendedSpot[],
+): MultiStopRoute | null {
+  if (!isRecord(value)) return null;
+
+  const { orderedSpots, totalDuration, totalDistance, segments } = value;
+  if (
+    !Array.isArray(orderedSpots) ||
+    orderedSpots.length !== requestedSpots.length ||
+    !isFiniteNumber(totalDuration) ||
+    totalDuration < 0 ||
+    !isFiniteNumber(totalDistance) ||
+    totalDistance < 0 ||
+    !Array.isArray(segments) ||
+    segments.length !== Math.max(0, orderedSpots.length - 1)
+  ) {
+    return null;
+  }
+
+  const spotsById = new Map(requestedSpots.map((item) => [item.spot.id, item]));
+  const seenIds = new Set<string>();
+  const hydratedSpots: MultiStopRoute['orderedSpots'] = [];
+
+  for (const orderedSpot of orderedSpots) {
+    if (
+      !isRecord(orderedSpot) ||
+      typeof orderedSpot.id !== 'string' ||
+      typeof orderedSpot.name !== 'string' ||
+      !isFiniteNumber(orderedSpot.lng) ||
+      !isFiniteNumber(orderedSpot.lat) ||
+      seenIds.has(orderedSpot.id)
+    ) {
+      return null;
+    }
+
+    const original = spotsById.get(orderedSpot.id);
+    if (!original) return null;
+
+    seenIds.add(orderedSpot.id);
+    hydratedSpots.push({ spot: original.spot, score: original.score });
+  }
+
+  const hydratedSegments: MultiStopRoute['segments'] = [];
+  for (const segment of segments) {
+    if (
+      !isRecord(segment) ||
+      typeof segment.from !== 'string' ||
+      typeof segment.to !== 'string' ||
+      typeof segment.mode !== 'string' ||
+      !isFiniteNumber(segment.duration) ||
+      segment.duration < 0 ||
+      !isFiniteNumber(segment.distance) ||
+      segment.distance < 0
+    ) {
+      return null;
+    }
+
+    hydratedSegments.push({
+      from: segment.from,
+      to: segment.to,
+      mode: segment.mode,
+      duration: segment.duration,
+      distance: segment.distance,
+    });
+  }
+
+  return {
+    orderedSpots: hydratedSpots,
+    totalDuration,
+    totalDistance,
+    segments: hydratedSegments,
+  };
+}
 
 // =============== Public API ===============
 
@@ -17,7 +103,7 @@ export async function getRouteToSpot(
       origin: `${userLng},${userLat}`,
       destination: `${spotLng},${spotLat}`,
     });
-    const resp = await fetch(`/api/route?${params}`);
+    const resp = await fetch(`${buildApiUrl('/api/route')}?${params}`);
     if (resp.ok) {
       const data = await resp.json();
       if (data.success && data.routes) return data.routes;
@@ -38,11 +124,12 @@ export async function getMultiStopRoute(
   userLat: number = 30.2492
 ): Promise<MultiStopRoute> {
   try {
-    const resp = await fetch('/api/route/multi', {
+    const resp = await fetch(buildApiUrl('/api/route/multi'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         spots: spots.map((s) => ({
+          id: s.spot.id,
           lng: s.spot.lng,
           lat: s.spot.lat,
           name: s.spot.name,
@@ -53,8 +140,11 @@ export async function getMultiStopRoute(
       }),
     });
     if (resp.ok) {
-      const data = await resp.json();
-      if (data.success && data.route) return data.route;
+      const data: unknown = await resp.json();
+      if (isRecord(data) && data.success === true) {
+        const route = hydrateBackendMultiRoute(data.route, spots);
+        if (route) return route;
+      }
     }
   } catch {
     console.warn('Backend multi-route unavailable, using mock data');

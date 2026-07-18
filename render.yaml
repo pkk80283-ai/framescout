@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: framescout-api
+    runtime: node
+    rootDir: apps/api
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://papaya-jelly-6bedfe.netlify.app
+      - key: OPENAI_API_KEY
+        sync: false

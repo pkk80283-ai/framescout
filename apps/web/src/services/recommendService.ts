@@ -1,6 +1,7 @@
 import type { SceneAnalysis, RecommendedSpot } from '../types';
 import { hangzhouSpots } from '../data/hangzhouSpots';
 import { calculateSpotScore, generateReasons, getMarkerSize } from '../utils/score';
+import { getConfiguredApiBaseUrl } from './apiConfig';
 
 const DEBUG = true;
 
@@ -25,12 +26,14 @@ export async function getRecommendations(
 
   // Try backend first
   try {
+    const apiBaseUrl = getConfiguredApiBaseUrl();
+    if (!apiBaseUrl) throw new Error('API base URL is not configured');
     const params = new URLSearchParams();
     if (userLng !== undefined) params.set('lng', String(userLng));
     if (userLat !== undefined) params.set('lat', String(userLat));
     params.set('keywords', analysis.poiKeywords.join(','));
 
-    const resp = await fetch(`/api/poi/search?${params}`);
+    const resp = await fetch(`${apiBaseUrl}/api/poi/search?${params}`);
     if (resp.ok) {
       const data = await resp.json();
       if (data.success && data.spots?.length > 0) {
