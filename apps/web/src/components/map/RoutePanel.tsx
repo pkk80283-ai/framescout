@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { MultiStopRoute, RouteOption } from '../../types';
 import { formatDistance, formatDuration, getModeLabel } from '../../utils/distance';
-import { generateAmapNavUri, saveRoutePlan } from '../../services/routeService';
+import { saveRoutePlan } from '../../services/routeService';
 
 interface MultiProps {
   type: 'multi';
   route: MultiStopRoute;
+  onOpenDeparture: (spotId: string) => void;
 }
 
 interface SingleProps {
@@ -14,6 +15,7 @@ interface SingleProps {
   spotName: string;
   spotLng: number;
   spotLat: number;
+  onOpenDeparture: () => void;
 }
 
 type Props = MultiProps | SingleProps;
@@ -30,7 +32,7 @@ export default function RoutePanel(props: Props) {
           <div><p className="fs-meta text-[#6E6E77]">Fastest option</p><p className="mt-2 text-[20px] font-medium">{getModeLabel(route.mode)}</p></div>
           <div className="text-right"><p className="text-[24px] font-semibold">{formatDuration(route.duration)}</p><p className="text-[11px] text-[#6E6E77]">{formatDistance(route.distance)}</p></div>
         </div>
-        <a href={generateAmapNavUri(props.spotLng, props.spotLat, props.spotName, route.mode)} target="_blank" rel="noreferrer" className="fs-primary mt-5">打开导航</a>
+        <button type="button" onClick={props.onOpenDeparture} className="fs-primary mt-5">查看拍摄出发卡</button>
       </section>
     );
   }
@@ -76,9 +78,9 @@ export default function RoutePanel(props: Props) {
 
       {firstSpot && (
         <div className="mt-7 grid grid-cols-[1fr_auto] gap-2">
-          <a href={generateAmapNavUri(firstSpot.spot.lng, firstSpot.spot.lat, firstSpot.spot.name, 'driving')} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-between rounded-xl bg-[#2F4A3C] px-5 text-[15px] font-medium text-white">
-            开始踩点路线 <span aria-hidden="true">↗</span>
-          </a>
+          <button type="button" onClick={() => props.onOpenDeparture(firstSpot.spot.id)} className="flex h-12 items-center justify-between rounded-xl bg-[#2F4A3C] px-5 text-[15px] font-medium text-white">
+            开始踩点路线 <span aria-hidden="true">→</span>
+          </button>
           <button
             type="button"
             onClick={() => {

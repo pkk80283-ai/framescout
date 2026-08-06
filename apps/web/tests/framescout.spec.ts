@@ -121,7 +121,7 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
     await expect(routeOverview.getByText('Route overview', { exact: true })).toBeVisible();
     await expect(routeOverview.getByText('Stop 01', { exact: true })).toBeVisible();
     await expect(routeOverview.getByRole('heading', { name: selectedSpotName })).toBeVisible();
-    await expect(page.getByRole('link', { name: /开始踩点路线/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /开始踩点路线/ })).toBeVisible();
     await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible();
 
     const routeImage = routeOverview.locator('img').first();
@@ -132,7 +132,7 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
   expect(pageErrors).toEqual([]);
 });
 
-test('点击西湖示例后在接口失败时启用基础分析并继续推荐', async ({ page }) => {
+test('点击西湖示例后在接口失败时启用基础分析并继续推荐', async ({ page, context }) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
 
@@ -171,6 +171,85 @@ test('点击西湖示例后在接口失败时启用基础分析并继续推荐',
   await expect(page).toHaveURL(/\/map$/);
   await expect(page.getByRole('heading', { name: '杭州摄影地点推荐' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^选择 / }).first()).toBeVisible();
+
+  await test.step('规划路线先打开站内拍摄出发卡', async () => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    let popupCount = 0;
+    page.on('popup', () => { popupCount += 1; });
+
+    const planButton = page.getByRole('button', { name: '规划路线' });
+    await planButton.click();
+
+    const departureCard = page.getByRole('dialog', { name: '拍摄出发卡' });
+    await expect(departureCard).toBeVisible();
+    await expect(page).toHaveURL(/\/map$/);
+    expect(popupCount).toBe(0);
+    await expect(departureCard.getByText('匹配摘要', { exact: true })).toBeVisible();
+    await expect(departureCard.getByText('预计出行', { exact: true })).toBeVisible();
+    await expect(departureCard.getByText('推荐入口', { exact: true })).toBeVisible();
+    await expect(departureCard.getByText('建议机位', { exact: true })).toBeVisible();
+    await expect(departureCard.getByText('最佳时间', { exact: true })).toBeVisible();
+    await expect(departureCard.getByText('现场提示', { exact: true })).toBeVisible();
+
+    const cardBox = await departureCard.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(cardBox!.x).toBeGreaterThanOrEqual(0);
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(390);
+
+    await departureCard.getByRole('button', { name: '复制地址' }).click();
+    await expect(departureCard.getByRole('status')).toHaveText('地址已复制');
+    const copiedAddress = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copiedAddress).toContain('杭州市');
+
+    await page.keyboard.press('Escape');
+    await expect(departureCard).not.toBeVisible();
+    await expect(planButton).toBeFocused();
+    await expect(page.getByRole('heading', { name: '杭州摄影地点推荐' })).toBeVisible();
+  });
+
+  await test.step('确认后才打开高德导航', async () => {
+    await page.evaluate(() => {
+      const state = window as typeof window & {
+        __framescoutOpenArgs?: [string | URL | undefined, string | undefined, string | undefined];
+      };
+      window.open = (url, target, features) => {
+        state.__framescoutOpenArgs = [url, target, features];
+        return null;
+      };
+    });
+    await page.getByRole('button', { name: '规划路线' }).click();
+    await page.getByRole('dialog', { name: '拍摄出发卡' })
+      .getByRole('button', { name: /打开高德导航/ })
+      .click();
+    const openArgs = await page.evaluate(() => (
+      window as typeof window & {
+        __framescoutOpenArgs?: [string | URL | undefined, string | undefined, string | undefined];
+      }
+    ).__framescoutOpenArgs);
+    expect(String(openArgs?.[0])).toContain('https://uri.amap.com/navigation');
+    expect(openArgs?.[1]).toBe('_blank');
+    expect(openArgs?.[2]).toBe('noopener,noreferrer');
+    await expect(page.getByRole('dialog', { name: '拍摄出发卡' })).toBeVisible();
+    await page.getByRole('button', { name: '关闭拍摄出发卡' }).click();
+  });
+
+  await test.step('地点详情与路线页也先打开出发卡', async () => {
+    await page.getByRole('button', { name: '详情 →', exact: true }).click();
+    await expect(page).toHaveURL(/\/detail\/spot-/);
+
+    await page.getByRole('button', { name: '规划路线', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '拍摄出发卡' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '拍摄出发卡' })).not.toBeVisible();
+
+    await page.getByRole('button', { name: /加入踩点路线/ }).click();
+    await expect(page).toHaveURL(/\/route\?spotId=spot-/);
+    await page.getByRole('button', { name: /开始踩点路线/ }).click();
+    await expect(page.getByRole('dialog', { name: '拍摄出发卡' })).toBeVisible();
+    await expect(page).toHaveURL(/\/route\?spotId=spot-/);
+    await page.getByRole('button', { name: '关闭拍摄出发卡' }).click();
+  });
+
   expect(pageErrors).toEqual([]);
 });
 

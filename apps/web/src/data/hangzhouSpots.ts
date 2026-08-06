@@ -23,6 +23,9 @@ const rawHangzhouSpots: HangzhouSpot[] = [
     transportScore: 90,
     userRating: 4.7,
     bestTime: '清晨 6:00-9:00 | 黄昏 16:00-18:00',
+    entrance: '从南山路主入口进入，沿湖步道向北更接近柳岸机位',
+    shootingSpot: '在临水步道外侧寻找垂柳作前景，保留湖面与远山纵深',
+    crowdTip: '周末午后人流较多，建议提前到达并避开游船集中时段',
     suitableFor: ['婚纱摄影', '古风写真', '自然光人像', '风景'],
     description: '西湖十景之一，垂柳依依、水面开阔。清晨光线柔和穿过柳枝，是杭州最经典的拍摄地。适合拍古风、婚纱、森系人像。',
   },
@@ -99,6 +102,9 @@ const rawHangzhouSpots: HangzhouSpot[] = [
     transportScore: 82,
     userRating: 4.5,
     bestTime: '清晨 6:00-8:30 | 黄昏 16:30-18:30',
+    entrance: '从苏堤南口进入，步行到最近的拱桥节点',
+    shootingSpot: '沿堤向北约 100 米，在拱桥侧面利用堤岸形成引导线',
+    crowdTip: '骑行与步行游客较多，架设器材时请留出通行空间',
     suitableFor: ['风光', '人像', '骑行摄影', '婚纱'],
     description: '西湖最长堤道，六桥连缀，四季皆景。适合纵深构图，六座拱桥各有特色，是拍纵深感和倒影的绝佳位置。',
   },
@@ -499,6 +505,9 @@ const LOCAL_PHOTOS = [lakePhoto, forestPhoto, mountainPhoto];
 // fully visual even when the demo is offline.
 export const hangzhouSpots: HangzhouSpot[] = rawHangzhouSpots.map((spot, index) => ({
   ...spot,
+  entrance: spot.entrance ?? '从离目标机位最近的公共入口进入',
+  shootingSpot: spot.shootingSpot ?? `优先围绕${spot.spatialFeatures[0] ?? '开阔位置'}寻找不影响通行的取景点`,
+  crowdTip: spot.crowdTip ?? '现场开放与人流可能变化，建议提前到达并遵守现场管理要求',
   photos: [LOCAL_PHOTOS[index % LOCAL_PHOTOS.length]],
   sampleWorks: [LOCAL_PHOTOS[(index + 1) % LOCAL_PHOTOS.length]],
 }));

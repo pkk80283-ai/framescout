@@ -44,6 +44,9 @@ export interface HangzhouSpot {
   transportScore: number;    // 0-100
   userRating: number;        // 0-5
   bestTime: string;
+  entrance?: string;
+  shootingSpot?: string;
+  crowdTip?: string;
   suitableFor: string[];
   description: string;
 }

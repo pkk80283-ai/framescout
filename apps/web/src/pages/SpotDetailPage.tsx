@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
 import EditorialTopBar from '../components/layout/EditorialTopBar';
+import ShootingDepartureCard from '../components/location/ShootingDepartureCard';
 import SpotGallery from '../components/spots/SpotGallery';
 import SpotScore from '../components/spots/SpotScore';
 import { hangzhouSpots } from '../data/hangzhouSpots';
@@ -39,15 +40,20 @@ export default function SpotDetailPage() {
   const spot = hangzhouSpots.find((item) => item.id === spotId);
   const [score, setScore] = useState<SpotScoreType | null>(null);
   const [reasons, setReasons] = useState<string[]>([]);
+  const [analysis, setAnalysis] = useState<SceneAnalysis | null>(null);
+  const [departureOpen, setDepartureOpen] = useState(false);
 
   useEffect(() => {
     if (!spot) return;
     const analysis = readAnalysis();
     if (!analysis) return;
+    setAnalysis(analysis);
     const nextScore = calculateSpotScore(analysis, spot);
     setScore(nextScore);
     setReasons(generateReasons(analysis, spot, nextScore));
   }, [spot]);
+
+  const closeDeparture = useCallback(() => setDepartureOpen(false), []);
 
   const referenceImages = useMemo(() => {
     if (!spot) return [];
@@ -140,15 +146,23 @@ export default function SpotDetailPage() {
           </Section>
         </div>
 
-        <div className="mt-8 grid grid-cols-[1fr_auto] gap-2 border-t border-[#E5E5EA] pt-6">
+        <div className="mt-8 grid grid-cols-2 gap-2 border-t border-[#E5E5EA] pt-6">
           <button type="button" onClick={() => navigate(`/route?spotId=${spot.id}`)} className="flex h-12 items-center justify-between rounded-xl bg-[#2F4A3C] px-5 text-[15px] font-medium text-white">
-            加入踩点路线 <span aria-hidden="true">→</span>
+            加入踩点路线 <span aria-hidden="true">＋</span>
           </button>
-          <a href={generateAmapNavUri(spot.lng, spot.lat, spot.name)} target="_blank" rel="noreferrer" className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#D1D1D6] text-[#1A1A1E]" aria-label="在高德地图中打开">
-            ↗
-          </a>
+          <button type="button" onClick={() => setDepartureOpen(true)} className="flex h-12 items-center justify-between rounded-xl border border-[#D1D1D6] px-4 text-[14px] font-medium text-[#1A1A1E]">
+            规划路线 <span aria-hidden="true">→</span>
+          </button>
         </div>
       </article>
+      <ShootingDepartureCard
+        open={departureOpen}
+        location={spot}
+        matchScore={score?.finalScore}
+        analysis={analysis}
+        onClose={closeDeparture}
+        navigationUrl={generateAmapNavUri(spot.lng, spot.lat, spot.name)}
+      />
     </AppShell>
   );
 }

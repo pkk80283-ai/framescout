@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
 import GlobeView from '../components/globe/GlobeView';
 import RealAMapView from '../components/map/RealAMapView';
+import ShootingDepartureCard from '../components/location/ShootingDepartureCard';
 import SpotCard from '../components/spots/SpotCard';
 import { getRecommendations } from '../services/recommendService';
+import { generateAmapNavUri } from '../services/routeService';
 import type { RecommendedSpot, SceneAnalysis } from '../types';
 
 type ViewMode = 'globe' | 'map';
@@ -33,6 +35,9 @@ export default function MapRecommendPage() {
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('globe');
+  const [analysis, setAnalysis] = useState<SceneAnalysis | null>(null);
+  const [departureItem, setDepartureItem] = useState<RecommendedSpot | null>(null);
+  const [departureOpen, setDepartureOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +46,7 @@ export default function MapRecommendPage() {
       navigate('/upload', { replace: true });
       return;
     }
+    setAnalysis(analysis);
     const storedRecommendations = readRecommendations();
     if (storedRecommendations?.length) {
       setSpots(storedRecommendations);
@@ -70,6 +76,13 @@ export default function MapRecommendPage() {
     }
     navigate(`/detail/${encodeURIComponent(spotId)}`);
   }
+
+  function handlePlanRoute(item: RecommendedSpot) {
+    setDepartureItem(item);
+    setDepartureOpen(true);
+  }
+
+  const closeDeparture = useCallback(() => setDepartureOpen(false), []);
 
   return (
     <AppShell tone="dark" className="h-[calc(100dvh-58px)] min-h-[610px]">
@@ -114,7 +127,7 @@ export default function MapRecommendPage() {
           </div>
         ) : selectedSpot ? viewMode === 'globe' ? (
           <GlobeView spots={spots} selectedId={selectedId} onSelect={setSelectedId}>
-            <SpotCard item={selectedSpot} rank={selectedRank} variant="foreground" onClick={handleViewDetail} />
+            <SpotCard item={selectedSpot} rank={selectedRank} variant="foreground" onClick={handleViewDetail} onPlanRoute={() => handlePlanRoute(selectedSpot)} />
           </GlobeView>
         ) : (
           <div className="relative h-full touch-none overflow-hidden overscroll-contain">
@@ -131,6 +144,7 @@ export default function MapRecommendPage() {
                   rank={selectedRank}
                   variant="foreground"
                   onClick={handleViewDetail}
+                  onPlanRoute={() => handlePlanRoute(selectedSpot)}
                 />
               </div>
             </div>
@@ -142,6 +156,14 @@ export default function MapRecommendPage() {
           </div>
         )}
       </div>
+      <ShootingDepartureCard
+        open={departureOpen}
+        location={departureItem?.spot ?? null}
+        matchScore={departureItem?.score.finalScore}
+        analysis={analysis}
+        onClose={closeDeparture}
+        navigationUrl={departureItem ? generateAmapNavUri(departureItem.spot.lng, departureItem.spot.lat, departureItem.spot.name) : ''}
+      />
     </AppShell>
   );
 }

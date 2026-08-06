@@ -3,6 +3,7 @@ import type { RecommendedSpot } from '../../types';
 interface Props {
   item: RecommendedSpot;
   onClick?: () => void;
+  onPlanRoute?: () => void;
   onHover?: () => void;
   onLeave?: () => void;
   compact?: boolean;
@@ -15,6 +16,7 @@ interface Props {
 export default function SpotCard({
   item,
   onClick,
+  onPlanRoute,
   onHover,
   onLeave,
   compact,
@@ -44,9 +46,16 @@ export default function SpotCard({
             <p className="fs-meta truncate text-[#6E6E77]">{spot.sceneTypes[0]} · {spot.bestTime.split('|')[0]}</p>
             <p className="mt-1 truncate text-[11px] text-[#AEAEB5]">{spot.address}</p>
           </div>
-          <button type="button" onClick={onClick} className="ml-3 flex h-9 shrink-0 items-center rounded-full bg-[#1A1A1E] px-4 text-[12px] font-medium text-white">
-            查看详情&nbsp; →
-          </button>
+          <div className="ml-3 flex shrink-0 gap-2">
+            {onPlanRoute && (
+              <button type="button" onClick={onPlanRoute} className="flex h-9 items-center rounded-full bg-[#EEF3F0] px-3 text-[12px] font-medium text-[#2F4A3C]">
+                规划路线
+              </button>
+            )}
+            <button type="button" onClick={onClick} className="flex h-9 items-center rounded-full bg-[#1A1A1E] px-3 text-[12px] font-medium text-white">
+              详情&nbsp; →
+            </button>
+          </div>
         </div>
       </article>
     );
