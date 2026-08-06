@@ -1,176 +1,130 @@
 # FrameScout · AI 摄影踩点地图
 
-> 上传样片 → AI 分析场景特征 → 杭州地图推荐拍摄地点 → 一键规划踩点路线
+> 上传一张摄影参考图，让 AI 理解画面语言，并推荐适合实地拍摄的杭州地点。
 
----
+## 在线体验
 
-## 快速开始
+👉 [立即打开 FrameScout Demo](https://papaya-jelly-6bedfe.netlify.app)
+
+推荐使用桌面端 Chrome 或 Edge。上传一张摄影参考图后，系统会分析场景特征并推荐适合拍摄的地点。
+
+## 项目解决的问题
+
+摄影师和内容创作者经常能找到喜欢的参考画面，却很难快速判断现实中哪里能拍出相似的场景。传统踩点需要反复搜索地点、比较环境并规划路线，信息分散且耗时。
+
+FrameScout 将参考图中的视觉特征转化为可计算的标签，再与杭州地点数据库匹配，帮助用户更快回答三个问题：去哪里拍、为什么适合、推荐程度有多高。
+
+## 核心流程
+
+上传摄影参考图
+→ 千问视觉模型分析画面
+→ 提取场景、光线、植被、空间和色调标签
+→ 与地点数据库计算匹配度
+→ 返回推荐地点与推荐指数
+
+## 核心功能
+
+- 支持上传 JPG、PNG、WEBP 摄影参考图。
+- 浏览器端校验并压缩图片，保持比例且控制上传尺寸。
+- 通过 Netlify Function 在服务端调用千问 `qwen3-vl-flash`，密钥不会进入前端。
+- 提取场景、背景、建筑、地形、植被、光线、色调、空间和推荐风格标签。
+- 将 AI 标签转换为地点匹配算法使用的结构，计算推荐指数。
+- 展示杭州推荐地点、匹配理由、地点详情和路线规划界面。
+- AI 请求失败时显示明确提示，不生成假的识别结果或推荐。
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 前端 | React 18、TypeScript、Vite 5、Tailwind CSS 3 |
+| 服务端 | Node.js、Express、Netlify Functions |
+| AI | 千问 `qwen3-vl-flash` 视觉模型 |
+| 地点匹配 | TypeScript 标签匹配、Haversine 距离计算 |
+| 地图 | 高德地图 JS API 2.0（可选）与现有地点分布界面 |
+| 部署 | Netlify |
+
+## 本地运行
 
 ### 1. 安装依赖
 
-```bash
-# 根目录
-npm install
+建议使用 Node.js 20 或更高版本。
 
-# 前端 + 后端
+```bash
+npm install
 npm run install:all
 ```
 
-### 2. 配置环境变量
+### 2. 配置服务端环境变量
 
-```bash
-# 前端（可选：高德地图 JS API Key）
-cp apps/web/.env.example apps/web/.env
+在仓库根目录创建 `.env.local`，填写下方列出的变量。`.env.local` 已被 Git 忽略，不要提交到仓库。
 
-# Netlify Functions（千问视觉 API Key，仅保存在本地）
-cp apps/api/.env.example .env.local
-```
-
-将 `.env.local` 中的 `DASHSCOPE_API_KEY` 替换为真实服务端密钥。该文件已被 Git 忽略，不能提交到仓库。未配置时页面只显示分析失败，不会生成模拟识别结果。
-
-### 3. 启动
+### 3. 启动 Netlify Dev
 
 ```bash
 npm run netlify:dev
 ```
 
-这会构建前端并在 http://localhost:8888 启动同源 Netlify Dev，加载 React 页面、千问图片分析 Function 和现有 Express API。
+浏览器打开 `http://localhost:8888`。本地接口由同源路径 `/.netlify/functions/analyze-image` 提供。
 
-### 4. 演示流程
+### 4. 构建生产版本
 
-1. 打开 http://localhost:8888
-2. 上传 1 张 JPG、PNG 或 WEBP 样片
-3. 点击「开始 AI 场景分析」→ 看到千问返回的真实画面标签
-4. 点击「查看 Globe 推荐」→ 看到杭州地点的推荐指数和地图
-5. 点击任意地点 → 看到详情（评分、推荐理由、照片墙）
-6. 点击「前往这里」→ 看到步行/公交/驾车方案
-7. 在路线页可以多选地点，生成 2 小时踩点路线
-
----
-
-## 项目结构
-
-```
-framescour/
-├── docs/
-│   ├── PRD.md                # 产品需求文档
-│   ├── MVP_SCOPE.md          # MVP 范围定义
-│   └── TECH_NOTES.md         # 技术笔记
-├── apps/
-│   ├── web/                  # React 前端
-│   │   ├── src/
-│   │   │   ├── app/          # App 入口
-│   │   │   ├── pages/        # 5 个页面
-│   │   │   ├── components/   # UI 组件
-│   │   │   ├── data/         # 杭州 25 个地点数据
-│   │   │   ├── services/     # 千问 Function 调用与地点推荐
-│   │   │   ├── utils/        # 推荐算法、距离计算
-│   │   │   └── types/        # TypeScript 类型
-│   │   └── ...
-│   └── api/                  # Netlify Functions + Express API
-│       ├── netlify/functions # 千问图片分析与 Express 入口
-│       ├── src/
-│       │   ├── routes/       # analyze, poi, route
-│       │   └── services/     # OpenAI Vision, 高德 API
-│       └── ...
-├── public-assets/            # 静态资源（地点照片、样片）
-└── package.json              # Monorepo 根配置
+```bash
+npm run build:netlify
 ```
 
----
-
-## 功能状态
-
-### ✅ 真实功能
-- 完整 5 页面流程（Upload → Analysis → Map → Detail → Route）
-- 千问 `qwen3-vl-flash` 真实图片识别（浏览器压缩后由 Netlify Function 服务端调用）
-- 杭州 25 个真实地点数据（名称、坐标、描述、评分均真实）
-- 6 维度推荐评分算法（场景契合度 35% + 背景元素 25% + 距离 15% + 交通 10% + 热门 5% + 开放度 5% + 时间 5%）
-- 推荐指数 → Marker 大小映射（90+ 大点 / 75+ 中点 / 60+ 小点）
-- 地点悬停卡片（照片 + 评分 + 距离）
-- 地点详情页（照片墙、评分详情、推荐理由）
-- 单点路线方案（步行/公交/驾车，距离和时长）
-- 多点 2 小时踩点路线（最多选 5 个地点）
-- 响应式设计 + 底部导航栏
-- 完整 TypeScript 类型系统
-
-### 🔶 本地数据与可选服务
-- AI 场景分析：通过已配置的千问视觉服务读取图片，不提供假识别 fallback
-- 地图渲染：使用 CSS 卡片布局模拟地图点位分布（配置 `VITE_AMAP_KEY` 后显示真实高德地图）
-- 高德 POI 搜索：使用本地 `hangzhouSpots.ts` 数据评分推荐
-- 路线规划：基于 Haversine 距离公式估算
-
----
-
-## 技术栈
-
-| 层 | 技术 |
-|----|------|
-| 前端 | React 18 + TypeScript + Vite 5 + Tailwind CSS 3 |
-| 后端 | Node.js + Express + TypeScript |
-| 地图 | 高德地图 JS API 2.0（可选） |
-| AI | 千问 qwen3-vl-flash（DashScope OpenAI 兼容接口） |
-| 数据 | 本地 `hangzhouSpots.ts`（25 个杭州真实地点） |
-
----
+生产前端输出目录为 `apps/web/dist`，Functions 位于 `apps/api/netlify/functions`。
 
 ## 环境变量
 
-### 前端 (`apps/web/.env`)
-```env
-VITE_AMAP_KEY=           # 高德地图 JS API Key（可选）
-VITE_API_BASE_URL=       # 可选；留空时使用当前站点同源 /api
-```
+README 只列出变量名和模型默认值。真实值只能保存在本地 `.env.local` 或 Netlify 服务端环境中。
 
-### 服务端（本地 `.env.local` / Netlify 环境变量）
 ```env
-DASHSCOPE_API_KEY=       # 千问 API Key（必填，只能配置在服务端）
-DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+DASHSCOPE_API_KEY=
+DASHSCOPE_BASE_URL=
 DASHSCOPE_MODEL=qwen3-vl-flash
-OPENAI_API_KEY=          # 旧 Express 分析接口兼容配置，当前上传流程不使用
-OPENAI_PROXY_URL=        # 旧接口可选代理
-ANALYSIS_DEMO_MODE=false # 旧接口演示开关，生产保持 false
-AMAP_WEB_KEY=            # 高德地图 Web API Key（可选）
-PORT=3001
-NODE_ENV=production      # Netlify 可选
 ```
 
-### 生产部署
+## 项目结构
 
-仓库根目录的 `netlify.toml` 会同时构建 React 前端和 Express Netlify Function。生产环境只需在现有 Netlify 站点配置服务端变量：
-
-```env
-DASHSCOPE_API_KEY=你的服务端密钥
-DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-DASHSCOPE_MODEL=qwen3-vl-flash
-NODE_ENV=production
+```text
+framescout/
+├── apps/
+│   ├── web/                         # React 前端
+│   │   ├── src/pages/               # 上传、分析、地图、详情和路线页面
+│   │   ├── src/services/            # AI 请求与地点推荐流程
+│   │   ├── src/utils/               # 图片压缩与匹配算法
+│   │   └── src/types/               # TypeScript 类型
+│   └── api/
+│       ├── netlify/functions/       # 生产 Netlify Functions
+│       └── src/                     # Express API
+├── public-assets/                   # 地点与演示资源
+├── netlify.toml                     # 构建、Functions 与重定向配置
+└── package.json                     # Monorepo 脚本
 ```
 
-浏览器通过同源 `/.netlify/functions/analyze-image` 请求千问识别；`/api/*` 和 `/health` 由 Netlify rewrite 转入 Express Function。禁止给千问密钥添加 `VITE_` 前缀，`DASHSCOPE_API_KEY` 只能存在于 Netlify Functions 服务端环境。
+## 生产接口
 
----
+- 图片分析：`POST /.netlify/functions/analyze-image`
+- 健康检查：`GET /health`
 
-## 推荐算法
+图片分析请求只从服务端读取千问环境变量。请勿将服务端密钥添加 `VITE_` 前缀，也不要将任何真实密钥写入前端代码、README 或 Git 历史。
 
-```
-finalScore = Σ(维度得分 × 权重) × 100
+## 当前 Demo 的限制
 
-1. 场景契合度 (20%) — sceneTypes 相似度
-2. 九类视觉标签匹配 (20%) — 背景、建筑、地形、植被、光线、色调、风格等
-3. 地点关键词匹配 (15%) — 千问标签与地点描述
-4. 距离便利度 (15%) — Haversine 距离归一化
-5. 空间结构匹配 (10%) — spatialFeatures 相似度
-6. 交通、热度、开放度和时间 (20%)
-```
+- 当前地点库主要包含 25 个杭州内置地点，尚未接入实时 POI 搜索。
+- 未配置高德地图能力时，使用项目现有的地点分布界面。
+- 路线距离和时间包含基于地点坐标的估算结果，暂不等同于实时导航。
+- 每次只分析 1 张图片；浏览器会先压缩图片再发送到服务端。
+- AI 分析依赖千问视觉服务和网络状态，请求失败时不会使用假的 fallback。
+- 当前版本优先适配桌面端 Chrome 和 Edge，移动端体验仍在优化。
 
----
+## 后续计划
 
-## 下一步
+- 接入实时 POI 搜索，动态扩展地点库。
+- 接入真实步行、公交和驾车路线规划。
+- 增加用户定位、地点收藏与历史踩点记录。
+- 继续优化移动端交互和大图片上传体验。
 
-- [ ] 配置高德 Key，启用真实地图渲染和交互
-- [ ] 接入高德 POI 搜索，动态扩展地点库
-- [ ] 接入高德路线规划 API（步行/公交/驾车真实路径）
-- [ ] 用户位置定位（浏览器 Geolocation API）
-- [ ] 地点收藏 + 历史踩点记录（localStorage）
-- [ ] 移动端适配优化
-- [ ] 部署到现有 Netlify 站点
+## 仓库
+
+GitHub：[`pkk80283-ai/framescout`](https://github.com/pkk80283-ai/framescout)
