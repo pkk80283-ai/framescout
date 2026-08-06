@@ -27,7 +27,7 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
   await test.step('上传 1 张图片并调用千问 Function', async () => {
     await page.locator('input[type="file"]').setInputFiles(singleImage);
     await expect(page.getByText('1 / 1', { exact: true })).toBeVisible();
-    await expect(page.getByText('将使用千问视觉识别这张照片，并根据真实画面标签匹配地点。')).toBeVisible();
+    await expect(page.getByText('将优先使用千问视觉识别；服务不可用时会自动完成基础分析。')).toBeVisible();
 
     const analyzeButton = page.getByRole('button', { name: '开始 AI 场景分析' });
     await expect(analyzeButton).toBeEnabled();
@@ -129,6 +129,48 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
     await expect.poll(() => routeImage.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   });
 
+  expect(pageErrors).toEqual([]);
+});
+
+test('点击西湖示例后在接口失败时启用基础分析并继续推荐', async ({ page }) => {
+  const pageErrors: Error[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+
+  let releaseAnalyzeResponse!: () => void;
+  const analyzeResponseGate = new Promise<void>((resolve) => {
+    releaseAnalyzeResponse = resolve;
+  });
+
+  await page.route('**/.netlify/functions/analyze-image', async (route) => {
+    await analyzeResponseGate;
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: false }),
+    });
+  });
+
+  await page.goto('/');
+  const exampleButton = page.getByRole('button', { name: '示例：湖边人像' });
+  await expect(exampleButton).toBeVisible();
+  await exampleButton.click();
+
+  await expect(page.getByAltText('参考照片 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: '正在分析画面…' })).toBeDisabled();
+  releaseAnalyzeResponse();
+
+  await expect(page).toHaveURL(/\/analysis$/, { timeout: 25_000 });
+  await expect(page.getByText('已启用基础分析模式', { exact: true })).toBeVisible();
+  await expect(page.getByText(
+    '画面已完成基础分析，推荐结果来自亮度、色调与构图特征。',
+    { exact: true },
+  )).toBeVisible();
+  await expect(page.getByText('Basic analysis', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '查看 Globe 推荐' }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(page.getByRole('heading', { name: '杭州摄影地点推荐' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^选择 / }).first()).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

@@ -1,5 +1,18 @@
-import type { QwenVisionAnalysis, SceneAnalysis } from '../types';
+import type { AnalysisMode, QwenVisionAnalysis, SceneAnalysis } from '../types';
+import { buildFallbackAnalysis } from '../utils/buildFallbackAnalysis';
 import { compressImageToDataUrl } from '../utils/compressImages';
+
+const ANALYSIS_TAG_FIELDS = [
+  'sceneTypes',
+  'backgroundElements',
+  'architecture',
+  'terrain',
+  'vegetation',
+  'lighting',
+  'colorTone',
+  'spatialFeatures',
+  'recommendedStyles',
+] as const satisfies readonly (keyof QwenVisionAnalysis)[];
 
 // =============== Public API ===============
 
@@ -27,7 +40,8 @@ export class AnalysisRequestError extends Error {
 /**
  * Analyze one uploaded image via the same-origin Netlify Function.
  *
- * @returns A safely normalized Qwen result adapted to the existing spot matcher.
+ * The real API always runs first. Any request or response failure falls back to
+ * deterministic browser-side analysis and still returns the matcher structure.
  */
 export async function analyzeImage(file: File): Promise<SceneAnalysis> {
   let image: `data:image/jpeg;base64,${string}`;
@@ -53,12 +67,15 @@ export async function analyzeImage(file: File): Promise<SceneAnalysis> {
     const data: unknown = await response.json();
     if (!isAnalyzeResponse(data)) throw new AnalysisRequestError('Image analysis response is invalid');
 
-    const analysis = toSceneAnalysis(normalizeQwenAnalysis(data.analysis));
+    const analysis = toSceneAnalysis(normalizeQwenAnalysis(data.analysis), 'qwen');
     saveToStorage(analysis);
     return analysis;
   } catch (error) {
-    if (error instanceof AnalysisRequestError) throw error;
-    throw new AnalysisRequestError('Image analysis request failed', undefined, error);
+    console.error('[FrameScout] 千问视觉分析失败，启用基础分析模式', error);
+    const fallbackVision = await buildFallbackAnalysis(image);
+    const fallbackAnalysis = toSceneAnalysis(fallbackVision, 'fallback');
+    saveToStorage(fallbackAnalysis);
+    return fallbackAnalysis;
   } finally {
     window.clearTimeout(timeoutId);
   }
@@ -73,8 +90,16 @@ function isAnalyzeResponse(
   const response = value as Record<string, unknown>;
   return response.success === true &&
     typeof response.model === 'string' &&
-    typeof response.analysis === 'object' &&
-    response.analysis !== null;
+    hasValidAnalysisShape(response.analysis);
+}
+
+function hasValidAnalysisShape(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const analysis = value as Record<string, unknown>;
+  return ANALYSIS_TAG_FIELDS.every((field) => (
+    Array.isArray(analysis[field]) &&
+    (analysis[field] as unknown[]).every((item) => typeof item === 'string')
+  ));
 }
 
 function safeStringArray(value: unknown): string[] {
@@ -112,7 +137,10 @@ function uniqueTags(...groups: string[][]): string[] {
 }
 
 /** Maps all nine Qwen tag groups into fields consumed by the existing matcher. */
-export function toSceneAnalysis(vision: QwenVisionAnalysis): SceneAnalysis {
+export function toSceneAnalysis(
+  vision: QwenVisionAnalysis,
+  analysisMode: AnalysisMode = 'qwen',
+): SceneAnalysis {
   const poiKeywords = uniqueTags(
     vision.sceneTypes,
     vision.backgroundElements,
@@ -129,12 +157,15 @@ export function toSceneAnalysis(vision: QwenVisionAnalysis): SceneAnalysis {
 
   return {
     ...vision,
+    analysisMode,
     spatialStructure: [...vision.spatialFeatures],
     poiKeywords,
     shootingMood,
-    recommendationHint: summaryTags.length > 0
-      ? `将根据 ${summaryTags.join('、')} 等真实画面特征匹配摄影地点。`
-      : '已完成画面分析，将根据识别到的视觉特征匹配摄影地点。',
+    recommendationHint: analysisMode === 'fallback'
+      ? '画面已完成基础分析，将根据亮度、色调与构图特征继续匹配摄影地点。'
+      : summaryTags.length > 0
+        ? `将根据 ${summaryTags.join('、')} 等真实画面特征匹配摄影地点。`
+        : '已完成画面分析，将根据识别到的视觉特征匹配摄影地点。',
   };
 }
 

@@ -50,15 +50,26 @@ export default function AnalysisPage() {
     return <AppShell className="min-h-[calc(100dvh-60px)]"><div /></AppShell>;
   }
 
+  const isFallback = analysis.analysisMode === 'fallback';
+
   return (
     <AppShell className="min-h-full">
-      <EditorialTopBar eyebrow="AI SCENE ANALYSIS" subline="02 · COMPLETE" onBack={() => navigate('/upload')} backSize="small" />
+      <EditorialTopBar eyebrow="AI SCENE ANALYSIS" subline={isFallback ? '02 · BASIC' : '02 · COMPLETE'} onBack={() => navigate('/upload')} backSize="small" />
       <article className="fs-page-pad py-8 pb-10">
-        <p className="fs-meta text-[#2997FF]">Analysis complete</p>
+        <p className="fs-meta text-[#2997FF]">{isFallback ? 'Basic analysis' : 'Analysis complete'}</p>
         <h1 className="mt-3 text-[32px] font-semibold leading-[36px] tracking-[-0.035em]">
           你的画面偏好，已经被拆成可搜索的地点线索。
         </h1>
         <p className="fs-body mt-4">{analysis.recommendationHint}</p>
+
+        {isFallback && (
+          <section className="mt-5 rounded-2xl border border-[#CDE5D7] bg-[#F1F8F4] px-4 py-3" role="status">
+            <p className="text-[14px] font-medium text-[#2F4A3C]">已启用基础分析模式</p>
+            <p className="mt-1 text-[12px] leading-[18px] text-[#567061]">
+              画面已完成基础分析，推荐结果来自亮度、色调与构图特征。
+            </p>
+          </section>
+        )}
 
         {previews.length > 0 && (
           <section className="mt-8 border-y border-[#E5E5EA] py-4">

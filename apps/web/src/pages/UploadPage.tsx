@@ -8,26 +8,27 @@ import {
 } from '../services/analyzeService';
 import { getRecommendations } from '../services/recommendService';
 
+const EXAMPLE_IMAGE_URL = '/examples/westlake-demo.png';
+
+function clearStoredRecommendations(): void {
+  sessionStorage.removeItem('framescour_recommendations');
+  localStorage.removeItem('framescour_recommendations');
+}
+
 export default function UploadPage() {
   const navigate = useNavigate();
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isLoadingExample, setIsLoadingExample] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleStart() {
-    if (files.length !== 1 || isAnalyzing) {
-      if (files.length !== 1) setError('请上传 1 张照片');
-      return;
-    }
-
-    setError(null);
-    setIsAnalyzing(true);
+  async function analyzeAndNavigate(file: File, nextPreviews: string[]): Promise<void> {
     try {
-      const analysis = await analyzeImage(files[0]);
+      const analysis = await analyzeImage(file);
       const recommendations = await getRecommendations(analysis);
       const analysisJson = JSON.stringify(analysis);
-      const previewJson = JSON.stringify(previews);
+      const previewJson = JSON.stringify(nextPreviews);
       const recommendationsJson = JSON.stringify(recommendations);
       sessionStorage.setItem('framescour_analysis', analysisJson);
       localStorage.setItem('framescour_analysis', analysisJson);
@@ -41,7 +42,50 @@ export default function UploadPage() {
       setError(caughtError instanceof AnalysisCompressionError
         ? '无法识别该图片，请重新上传'
         : '画面分析暂时失败，请重新上传');
+    }
+  }
+
+  async function handleStart(): Promise<void> {
+    if (files.length !== 1 || isAnalyzing) {
+      if (files.length !== 1) setError('请上传 1 张照片');
+      return;
+    }
+
+    setError(null);
+    setIsAnalyzing(true);
+    try {
+      await analyzeAndNavigate(files[0], previews);
     } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  async function handleExample(): Promise<void> {
+    if (isAnalyzing) return;
+
+    setError(null);
+    setIsAnalyzing(true);
+    setIsLoadingExample(true);
+    try {
+      const response = await fetch(EXAMPLE_IMAGE_URL);
+      if (!response.ok) throw new Error(`Example image failed with ${response.status}`);
+      const blob = await response.blob();
+      const exampleFile = new File([blob], 'westlake-demo.png', { type: 'image/png' });
+
+      previews.forEach((preview) => {
+        if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
+      });
+      const nextPreviews = [EXAMPLE_IMAGE_URL];
+      setFiles([exampleFile]);
+      setPreviews(nextPreviews);
+      clearStoredRecommendations();
+      setIsLoadingExample(false);
+      await analyzeAndNavigate(exampleFile, nextPreviews);
+    } catch (caughtError) {
+      console.error('[FrameScout] 示例图片加载失败', caughtError);
+      setError('示例图片暂时无法加载，请稍后重试');
+    } finally {
+      setIsLoadingExample(false);
       setIsAnalyzing(false);
     }
   }
@@ -68,17 +112,40 @@ export default function UploadPage() {
             onFilesChange={(nextFiles, nextPreviews) => {
               setFiles(nextFiles);
               setPreviews(nextPreviews);
-              sessionStorage.removeItem('framescour_recommendations');
-              localStorage.removeItem('framescour_recommendations');
+              clearStoredRecommendations();
               setError(null);
             }}
             onValidationError={setError}
           />
         </div>
 
+        <section className="mt-4 rounded-2xl border border-[#E5E5EA] bg-white p-3">
+          <p className="px-1 text-[12px] leading-[18px] text-[#6E6E77]">没有合适图片？试试示例</p>
+          <button
+            type="button"
+            aria-label="示例：湖边人像"
+            disabled={isAnalyzing}
+            onClick={() => void handleExample()}
+            className="mt-2 flex w-full items-center gap-3 rounded-xl bg-[#F5F5F7] p-2 text-left transition-colors hover:bg-[#ECECF0] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <img
+              src={EXAMPLE_IMAGE_URL}
+              alt="西湖湖边人像示例"
+              className="h-14 w-14 shrink-0 rounded-lg object-cover"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium text-[#1A1A1E]">
+                {isLoadingExample ? '正在载入示例…' : '示例：湖边人像'}
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-4 text-[#6E6E77]">点击后自动分析并推荐地点</span>
+            </span>
+            <span aria-hidden="true" className="pr-1 text-[#6E6E77]">→</span>
+          </button>
+        </section>
+
         {files.length > 0 && (
           <p className="mt-3 text-[12px] leading-[18px] text-[#6E6E77]">
-            将使用千问视觉识别这张照片，并根据真实画面标签匹配地点。
+            将优先使用千问视觉识别；服务不可用时会自动完成基础分析。
           </p>
         )}
 
@@ -87,7 +154,7 @@ export default function UploadPage() {
         <div className="mt-auto pt-6">
           <button
             type="button"
-            onClick={handleStart}
+            onClick={() => void handleStart()}
             disabled={files.length !== 1 || isAnalyzing}
             className="fs-primary"
           >
@@ -97,7 +164,7 @@ export default function UploadPage() {
           <div className="mt-4 flex items-start justify-between gap-4 border-t border-[#E5E5EA] pt-4">
             <p className="fs-meta text-[#AEAEB5]">JPG · PNG · WEBP</p>
             <p className="max-w-[205px] text-right text-[11px] leading-[16px] text-[#AEAEB5]">
-              图片仅用于本次分析；服务异常时不会伪造分析结果。
+              图片仅用于本次分析；服务异常时将启用基础分析模式。
             </p>
           </div>
         </div>

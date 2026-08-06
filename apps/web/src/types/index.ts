@@ -1,5 +1,6 @@
 // ---- 场景分析 ----
 export type SceneCategory = 'auto' | 'lake' | 'forest' | 'city' | 'architecture' | 'indoor';
+export type AnalysisMode = 'qwen' | 'fallback';
 
 export interface QwenVisionAnalysis {
   sceneTypes: string[];
@@ -19,6 +20,7 @@ export interface QwenVisionAnalysis {
  * 原始九组标签保留在对象中，旧字段则由这些真实标签确定性派生。
  */
 export interface SceneAnalysis extends QwenVisionAnalysis {
+  analysisMode: AnalysisMode;
   spatialStructure: string[];
   poiKeywords: string[];
   shootingMood: string[];
