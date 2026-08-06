@@ -92,9 +92,13 @@ export default function AnalysisPage() {
         <div className="mt-8 space-y-8">
           <TagSection index="01" title="场景类型" items={analysis.sceneTypes} />
           <TagSection index="02" title="背景元素" items={analysis.backgroundElements} />
-          <TagSection index="03" title="空间结构" items={analysis.spatialStructure} />
-          <TagSection index="04" title="画面情绪" items={analysis.shootingMood} />
-          <TagSection index="05" title="地点关键词" items={analysis.poiKeywords} />
+          <TagSection index="03" title="建筑" items={analysis.architecture} />
+          <TagSection index="04" title="地形" items={analysis.terrain} />
+          <TagSection index="05" title="植被" items={analysis.vegetation} />
+          <TagSection index="06" title="光线" items={analysis.lighting} />
+          <TagSection index="07" title="色调" items={analysis.colorTone} />
+          <TagSection index="08" title="空间特征" items={analysis.spatialFeatures} />
+          <TagSection index="09" title="推荐风格" items={analysis.recommendedStyles} />
         </div>
 
         <section className="mt-8 border-t border-[#E5E5EA] pt-6">

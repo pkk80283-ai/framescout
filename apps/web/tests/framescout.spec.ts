@@ -3,17 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const fixtureDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-const testImages = ['lake.jpg', 'forest.jpg', 'mountain.jpg'].map((name) =>
-  path.join(fixtureDirectory, name),
-);
-const singleImage = testImages[0];
-const repeatedImages = (count: number) => Array.from({ length: count }, (_, index) => ({
-  name: `framescout-${index + 1}.jpg`,
-  mimeType: 'image/jpeg',
-  buffer: undefined,
-}));
+const singleImage = path.join(fixtureDirectory, 'lake.jpg');
+const hasRealVisionKey = Boolean(process.env.DASHSCOPE_API_KEY);
 
 test('上传照片后完成分析、地图、详情和路线主流程', async ({ page }) => {
+  test.skip(!hasRealVisionKey, '需要 DASHSCOPE_API_KEY 才能运行真实千问视觉分析主流程');
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
 
@@ -26,35 +20,35 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
 
     const fileInput = page.locator('input[type="file"]');
     await expect(fileInput).toHaveCount(1);
-    await expect(fileInput).toHaveAttribute('multiple', '');
+    await expect(fileInput).not.toHaveAttribute('multiple', '');
     await expect(page.getByRole('button', { name: '开始 AI 场景分析' })).toBeDisabled();
   });
 
-  await test.step('上传 1 张图片并使用默认自动判断', async () => {
+  await test.step('上传 1 张图片并调用千问 Function', async () => {
     await page.locator('input[type="file"]').setInputFiles(singleImage);
-    await expect(page.getByText('1 / 9', { exact: true })).toBeVisible();
-    await expect(page.getByText('单张快速分析。增加参考图可提高风格判断稳定性。')).toBeVisible();
+    await expect(page.getByText('1 / 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('将使用千问视觉识别这张照片，并根据真实画面标签匹配地点。')).toBeVisible();
 
     const analyzeButton = page.getByRole('button', { name: '开始 AI 场景分析' });
-    const autoCategory = page.getByRole('radio', { name: '让 AI 自动判断' });
-    await expect(autoCategory).toBeChecked();
     await expect(analyzeButton).toBeEnabled();
 
     const analyzeResponsePromise = page.waitForResponse((response) =>
-      response.url().includes('/api/analyze') && response.request().method() === 'POST',
+      response.url().includes('/.netlify/functions/analyze-image') && response.request().method() === 'POST',
     );
     await analyzeButton.click();
+    await expect(page.getByRole('button', { name: '正在分析画面…' })).toBeDisabled();
     const analyzeResponse = await analyzeResponsePromise;
     expect(analyzeResponse.ok()).toBe(true);
     expect(analyzeResponse.status()).toBe(200);
-    const analyzePayload = await analyzeResponse.json();
-    expect(analyzePayload).toMatchObject({
-      success: true,
-      analysis: {
-        sceneTypes: ['湖景', '滨水', '人像'],
-        backgroundElements: expect.arrayContaining(['水面']),
-      },
-    });
+    const analyzePayload = await analyzeResponse.json() as {
+      success: boolean;
+      model: string;
+      analysis: { sceneTypes: string[]; backgroundElements: string[] };
+    };
+    expect(analyzePayload.success).toBe(true);
+    expect(analyzePayload.model).toBe('qwen3-vl-flash');
+    expect(analyzePayload.analysis.sceneTypes.length).toBeGreaterThan(0);
+    expect(analyzePayload.analysis.backgroundElements.length).toBeGreaterThan(0);
   });
 
   await test.step('进入分析页并显示完成内容', async () => {
@@ -65,9 +59,6 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
       page.getByRole('heading', { name: '你的画面偏好，已经被拆成可搜索的地点线索。' }),
     ).toBeVisible();
     await expect(page.getByText('Analysis complete', { exact: true })).toBeVisible();
-    await expect(page.getByText('湖景', { exact: true })).toBeVisible();
-    await expect(page.getByText('滨水', { exact: true })).toBeVisible();
-    await expect(page.getByText('水面', { exact: true })).toBeVisible();
     await expect(page.getByText('茶园梯田', { exact: true })).toHaveCount(0);
     await expect(page.getByText('村舍', { exact: true })).toHaveCount(0);
   });
@@ -91,7 +82,6 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
     await expect(
       page.getByRole('heading', { level: 2, name: selectedSpotName }),
     ).toBeVisible();
-    await expect(page.getByText(/场景类型匹配：.*湖景.*滨水.*人像/)).toBeVisible();
   });
 
   await test.step('查看地点详情', async () => {
@@ -102,7 +92,6 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
       page.getByRole('heading', { level: 1, name: selectedSpotName }),
     ).toBeVisible();
     await expect(page.getByText('为什么推荐', { exact: true })).toBeVisible();
-    await expect(page.getByText(/场景类型匹配：.*湖景.*滨水.*人像/)).toBeVisible();
   });
 
   await test.step('加入踩点路线并进入路线页', async () => {
@@ -143,59 +132,40 @@ test('上传照片后完成分析、地图、详情和路线主流程', async ({
   expect(pageErrors).toEqual([]);
 });
 
-test('上传数量边界：0、9 和第 10 张', async ({ page }) => {
-  const pageErrors: Error[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+test('Netlify Dev 同源 API rewrite 和 Function 入口可用', async ({ request }) => {
+  const health = await request.get('/health');
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ ok: true, service: 'framescout-api' });
 
-  await page.goto('/');
-  const analyzeButton = page.getByRole('button', { name: '开始 AI 场景分析' });
-  await expect(analyzeButton).toBeDisabled();
-
-  const fixtureBuffer = await import('node:fs/promises').then(({ readFile }) => readFile(singleImage));
-  const tenFiles = repeatedImages(10).map((file) => ({ ...file, buffer: fixtureBuffer }));
-  await page.locator('input[type="file"]').setInputFiles(tenFiles);
-  await expect(page.getByText('9 / 9', { exact: true })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText('最多上传 9 张照片');
-  await expect(analyzeButton).toBeEnabled();
-
-  for (let remaining = 9; remaining > 0; remaining -= 1) {
-    await page.getByRole('button', { name: '移除第 1 张照片' }).click();
-  }
-  await expect(page.getByText('0 / 9', { exact: true })).toBeVisible();
-  await expect(analyzeButton).toBeDisabled();
-  expect(pageErrors).toEqual([]);
-});
-
-for (const imageCount of [2, 9]) {
-  test(`上传 ${imageCount} 张照片可以完成分析`, async ({ page }) => {
-    const pageErrors: Error[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error));
-    const fixtureBuffer = await import('node:fs/promises').then(({ readFile }) => readFile(singleImage));
-    const files = repeatedImages(imageCount).map((file) => ({ ...file, buffer: fixtureBuffer }));
-
-    await page.goto('/');
-    await page.locator('input[type="file"]').setInputFiles(files);
-    await expect(page.getByText(`${imageCount} / 9`, { exact: true })).toBeVisible();
-    await expect(page.getByText(
-      imageCount === 2
-        ? '将综合两张照片寻找共同场景特征。'
-        : '将综合多张照片提取共同画面语言。',
-    )).toBeVisible();
-
-    if (imageCount === 2) {
-      await page.getByRole('radio', { name: '湖景 / 滨水人像' }).check();
-    }
-    const responsePromise = page.waitForResponse((response) =>
-      response.url().includes('/api/analyze') && response.request().method() === 'POST',
-    );
-    await page.getByRole('button', { name: '开始 AI 场景分析' }).click();
-    const response = await responsePromise;
-    expect(response.status()).toBe(200);
-    await expect(page).toHaveURL(/\/analysis$/);
-    await expect(page.getByText('Analysis complete', { exact: true })).toBeVisible();
-    expect(pageErrors).toEqual([]);
+  const emptyAnalyze = await request.post('/.netlify/functions/analyze-image', {
+    data: {},
   });
-}
+  expect(emptyAnalyze.status()).toBe(400);
+
+  const recommend = await request.post('/api/recommend', {
+    data: {
+      analysis: {
+        sceneTypes: ['湖景'],
+        backgroundElements: ['水面'],
+        spatialStructure: ['开阔'],
+        poiKeywords: ['西湖'],
+        shootingMood: ['自然'],
+        recommendationHint: '测试',
+      },
+    },
+  });
+  expect(recommend.status()).toBe(200);
+
+  const route = await request.post('/api/route/multi', {
+    data: {
+      spots: [
+        { id: 'spot-001', name: '白堤', lng: 120.15, lat: 30.25 },
+        { id: 'spot-005', name: '苏堤', lng: 120.14, lat: 30.24 },
+      ],
+    },
+  });
+  expect(route.status()).toBe(200);
+});
 
 test('缺少分析状态时受保护路由回到上传页', async ({ page }) => {
   await page.goto('/');

@@ -1,9 +1,24 @@
 // ---- 场景分析 ----
 export type SceneCategory = 'auto' | 'lake' | 'forest' | 'city' | 'architecture' | 'indoor';
 
-export interface SceneAnalysis {
+export interface QwenVisionAnalysis {
   sceneTypes: string[];
   backgroundElements: string[];
+  architecture: string[];
+  terrain: string[];
+  vegetation: string[];
+  lighting: string[];
+  colorTone: string[];
+  spatialFeatures: string[];
+  recommendedStyles: string[];
+  confidence: number;
+}
+
+/**
+ * 千问视觉结果转换为现有地点匹配器所需的兼容结构。
+ * 原始九组标签保留在对象中，旧字段则由这些真实标签确定性派生。
+ */
+export interface SceneAnalysis extends QwenVisionAnalysis {
   spatialStructure: string[];
   poiKeywords: string[];
   shootingMood: string[];
@@ -81,8 +96,9 @@ export interface MultiStopRoute {
 
 // ---- API 响应 ----
 export interface AnalyzeResponse {
-  success: boolean;
-  analysis: SceneAnalysis;
+  success: true;
+  model: string;
+  analysis: QwenVisionAnalysis;
 }
 
 export interface RecommendResponse {

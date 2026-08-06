@@ -8,10 +8,15 @@
     "dev:api": "cd apps/api && npm run dev",
     "dev": "concurrently \"npm run dev:api\" \"npm run dev:web\"",
     "install:all": "cd apps/web && npm install && cd ../api && npm install",
+    "build": "npm run build:api && npm run build:web",
     "build:web": "cd apps/web && npm run build",
-    "build:api": "cd apps/api && npm run build"
+    "build:api": "cd apps/api && npm run build",
+    "test:e2e": "npm run test:e2e --prefix apps/web",
+    "build:netlify": "npm ci --prefix apps/api && npm ci --prefix apps/web && npm run build",
+    "netlify:dev": "npm run build:web && netlify dev --offline --internal-disable-edge-functions --dir apps/web/dist --functions apps/api/netlify/functions --framework \"#static\" --port 8888"
   },
   "devDependencies": {
-    "concurrently": "^9.0.1"
+    "concurrently": "^9.0.1",
+    "netlify-cli": "^26.2.0"
   }
 }

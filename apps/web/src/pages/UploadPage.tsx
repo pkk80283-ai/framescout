@@ -3,54 +3,44 @@ import { useNavigate } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
 import ImageUploader from '../components/upload/ImageUploader';
 import {
-  AnalysisConfigurationError,
   AnalysisCompressionError,
-  analyzeImages,
+  analyzeImage,
 } from '../services/analyzeService';
-import type { SceneCategory } from '../types';
-
-const SCENE_OPTIONS: { value: SceneCategory; label: string }[] = [
-  { value: 'auto', label: '让 AI 自动判断' },
-  { value: 'lake', label: '湖景 / 滨水人像' },
-  { value: 'forest', label: '山林 / 自然植被' },
-  { value: 'city', label: '城市 / 街景夜景' },
-  { value: 'architecture', label: '建筑 / 空间外观' },
-  { value: 'indoor', label: '室内 / 棚拍空间' },
-];
+import { getRecommendations } from '../services/recommendService';
 
 export default function UploadPage() {
   const navigate = useNavigate();
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [sceneCategory, setSceneCategory] = useState<SceneCategory>('auto');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleStart() {
-    if (files.length < 1 || files.length > 9) {
-      setError('请上传 1–9 张照片');
+    if (files.length !== 1 || isAnalyzing) {
+      if (files.length !== 1) setError('请上传 1 张照片');
       return;
     }
 
     setError(null);
     setIsAnalyzing(true);
     try {
-      const analysis = await analyzeImages(files, sceneCategory);
+      const analysis = await analyzeImage(files[0]);
+      const recommendations = await getRecommendations(analysis);
       const analysisJson = JSON.stringify(analysis);
       const previewJson = JSON.stringify(previews);
+      const recommendationsJson = JSON.stringify(recommendations);
       sessionStorage.setItem('framescour_analysis', analysisJson);
       localStorage.setItem('framescour_analysis', analysisJson);
       sessionStorage.setItem('framescour_previews', previewJson);
       localStorage.setItem('framescour_previews', previewJson);
+      sessionStorage.setItem('framescour_recommendations', recommendationsJson);
+      localStorage.setItem('framescour_recommendations', recommendationsJson);
       navigate('/analysis');
     } catch (caughtError) {
-      if (caughtError instanceof AnalysisConfigurationError) {
-        setError('分析服务尚未配置');
-      } else if (caughtError instanceof AnalysisCompressionError) {
-        setError('照片压缩失败，请重试');
-      } else {
-        setError('分析暂时失败，请重试');
-      }
+      console.error('[FrameScout] 画面分析或地点匹配失败', caughtError);
+      setError(caughtError instanceof AnalysisCompressionError
+        ? '无法识别该图片，请重新上传'
+        : '画面分析暂时失败，请重新上传');
     } finally {
       setIsAnalyzing(false);
     }
@@ -65,7 +55,7 @@ export default function UploadPage() {
             从你的照片，找到下一个拍摄地点。
           </h1>
           <p className="fs-body mt-3 max-w-[340px]">
-            上传 1–9 张参考照片。AI 会提取画面语言，并在杭州地点库中寻找最接近的现场。
+            上传 1 张参考照片。AI 会提取画面语言，并在杭州地点库中寻找最接近的现场。
           </p>
         </header>
 
@@ -73,59 +63,22 @@ export default function UploadPage() {
           <ImageUploader
             files={files}
             previews={previews}
+            maxFiles={1}
+            disabled={isAnalyzing}
             onFilesChange={(nextFiles, nextPreviews) => {
               setFiles(nextFiles);
               setPreviews(nextPreviews);
+              sessionStorage.removeItem('framescour_recommendations');
+              localStorage.removeItem('framescour_recommendations');
               setError(null);
             }}
             onValidationError={setError}
           />
         </div>
 
-        {files.length >= 1 && (
-          <fieldset className="mt-6 border-t border-[#E5E5EA] pt-6">
-            <legend className="text-[15px] font-medium">场景判断方式</legend>
-            <p className="mt-1 text-[12px] leading-[18px] text-[#6E6E77]">
-              默认由 AI 根据图片判断；具体类别只作为辅助意图，图片内容优先。
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-2" role="radiogroup" aria-label="场景类别">
-              {SCENE_OPTIONS.map((option) => {
-                const selected = sceneCategory === option.value;
-                return (
-                  <label
-                    key={option.value}
-                    className={`flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-4 text-[13px] transition-colors ${
-                      selected
-                        ? 'border-[#2997FF] bg-[#EFF7FF] text-[#1A1A1E]'
-                        : 'border-[#D1D1D6] bg-white text-[#6E6E77]'
-                    }`}
-                  >
-                    <span>{option.label}</span>
-                    <input
-                      type="radio"
-                      name="scene-category"
-                      value={option.value}
-                      checked={selected}
-                      onChange={() => {
-                        setSceneCategory(option.value);
-                        setError(null);
-                      }}
-                      className="h-4 w-4 accent-[#2997FF]"
-                    />
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
-
         {files.length > 0 && (
           <p className="mt-3 text-[12px] leading-[18px] text-[#6E6E77]">
-            {files.length === 1
-              ? '单张快速分析。增加参考图可提高风格判断稳定性。'
-              : files.length === 2
-                ? '将综合两张照片寻找共同场景特征。'
-                : '将综合多张照片提取共同画面语言。'}
+            将使用千问视觉识别这张照片，并根据真实画面标签匹配地点。
           </p>
         )}
 
@@ -135,10 +88,10 @@ export default function UploadPage() {
           <button
             type="button"
             onClick={handleStart}
-            disabled={files.length < 1 || files.length > 9 || isAnalyzing}
+            disabled={files.length !== 1 || isAnalyzing}
             className="fs-primary"
           >
-            {isAnalyzing ? '正在读取画面特征…' : '开始 AI 场景分析'}
+            {isAnalyzing ? '正在分析画面…' : '开始 AI 场景分析'}
             {!isAnalyzing && <span aria-hidden="true">→</span>}
           </button>
           <div className="mt-4 flex items-start justify-between gap-4 border-t border-[#E5E5EA] pt-4">

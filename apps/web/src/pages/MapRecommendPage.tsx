@@ -16,6 +16,17 @@ function readAnalysis(): SceneAnalysis | null {
   try { return JSON.parse(raw) as SceneAnalysis; } catch { return null; }
 }
 
+function readRecommendations(): RecommendedSpot[] | null {
+  const raw = sessionStorage.getItem('framescour_recommendations') ?? localStorage.getItem('framescour_recommendations');
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as RecommendedSpot[] : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function MapRecommendPage() {
   const navigate = useNavigate();
   const [spots, setSpots] = useState<RecommendedSpot[]>([]);
@@ -28,6 +39,13 @@ export default function MapRecommendPage() {
     const analysis = readAnalysis();
     if (!analysis) {
       navigate('/upload', { replace: true });
+      return;
+    }
+    const storedRecommendations = readRecommendations();
+    if (storedRecommendations?.length) {
+      setSpots(storedRecommendations);
+      setSelectedId(storedRecommendations[0].spot.id);
+      setLoading(false);
       return;
     }
     getRecommendations(analysis).then((results) => {

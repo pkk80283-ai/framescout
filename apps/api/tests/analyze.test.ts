@@ -7,6 +7,7 @@ import { createApp } from '../src/app';
 import type { AnalyzeImages } from '../src/routes/analyze';
 import {
   AnalysisConfigurationError,
+  AnalysisProviderError,
   analyzeImagesWithAI,
   categoryInstruction,
 } from '../src/services/openaiVision';
@@ -112,5 +113,120 @@ test('production vision analysis never falls back when OPENAI_API_KEY is missing
   } finally {
     if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = originalKey;
+  }
+});
+
+test('demo mode returns complete UI data without an API key', async () => {
+  const originalKey = process.env.OPENAI_API_KEY;
+  const originalDemoMode = process.env.ANALYSIS_DEMO_MODE;
+  delete process.env.OPENAI_API_KEY;
+  process.env.ANALYSIS_DEMO_MODE = 'true';
+
+  try {
+    const result = await analyzeImagesWithAI(
+      [{ buffer: fixture, mimeType: 'image/jpeg' }],
+      'lake',
+    );
+    assert(result.sceneTypes.includes('水景'));
+    assert(result.backgroundElements.includes('湖面'));
+    assert.match(result.recommendationHint, /UI 演示模式/);
+  } finally {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+    if (originalDemoMode === undefined) delete process.env.ANALYSIS_DEMO_MODE;
+    else process.env.ANALYSIS_DEMO_MODE = originalDemoMode;
+  }
+});
+
+test('configuration failures expose a stable error code to the frontend', async () => {
+  const configurationErrorApp = createApp({
+    analyzeImages: async () => {
+      throw new AnalysisConfigurationError();
+    },
+  });
+  const configurationErrorServer = configurationErrorApp.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => configurationErrorServer.once('listening', resolve));
+  const address = configurationErrorServer.address();
+  assert(address && typeof address === 'object');
+
+  try {
+    const form = new FormData();
+    form.append('images', new Blob([fixture], { type: 'image/jpeg' }), 'fixture.jpg');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/analyze`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 'ANALYSIS_NOT_CONFIGURED',
+      error: '分析服务尚未配置',
+    });
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      configurationErrorServer.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
+
+test('provider failures expose a retryable error code to the frontend', async () => {
+  const providerErrorApp = createApp({
+    analyzeImages: async () => {
+      throw new AnalysisProviderError('provider unavailable');
+    },
+  });
+  const providerErrorServer = providerErrorApp.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => providerErrorServer.once('listening', resolve));
+  const address = providerErrorServer.address();
+  assert(address && typeof address === 'object');
+
+  try {
+    const form = new FormData();
+    form.append('images', new Blob([fixture], { type: 'image/jpeg' }), 'fixture.jpg');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/analyze`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 'ANALYSIS_PROVIDER_UNAVAILABLE',
+      error: '视觉分析服务暂时不可用，请重试',
+    });
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      providerErrorServer.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
+
+test('quota failures expose a billing-specific error code to the frontend', async () => {
+  const quotaErrorApp = createApp({
+    analyzeImages: async () => {
+      throw new AnalysisProviderError('quota exceeded', undefined, 429, 'insufficient_quota');
+    },
+  });
+  const quotaErrorServer = quotaErrorApp.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => quotaErrorServer.once('listening', resolve));
+  const address = quotaErrorServer.address();
+  assert(address && typeof address === 'object');
+
+  try {
+    const form = new FormData();
+    form.append('images', new Blob([fixture], { type: 'image/jpeg' }), 'fixture.jpg');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/analyze`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(response.status, 429);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 'ANALYSIS_QUOTA_EXCEEDED',
+      error: 'OpenAI API 账户额度不足，请检查 API 账单与余额',
+    });
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      quotaErrorServer.close((error) => (error ? reject(error) : resolve()));
+    });
   }
 });

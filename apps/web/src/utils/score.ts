@@ -232,6 +232,21 @@ const WEST_LAKE_SPOT_TAGS = new Set([
   '垂柳', '白堤', '苏堤', '孤山', '杨公堤', '柳浪闻莺',
 ]);
 
+/** Every Qwen tag dimension that can describe a candidate location. */
+function getAnalysisVisualTags(analysis: SceneAnalysis): string[] {
+  return [
+    ...analysis.sceneTypes,
+    ...analysis.backgroundElements,
+    ...analysis.architecture,
+    ...analysis.terrain,
+    ...analysis.vegetation,
+    ...analysis.lighting,
+    ...analysis.colorTone,
+    ...analysis.spatialFeatures,
+    ...analysis.recommendedStyles,
+  ];
+}
+
 /**
  * If the analysis looks like a West Lake waterfront photo,
  * boost spots that are on the West Lake shoreline.
@@ -240,12 +255,7 @@ const WEST_LAKE_SPOT_TAGS = new Set([
  */
 function calcWestLakeBoost(analysis: SceneAnalysis, spot: HangzhouSpot): number {
   // Collect all analysis tags
-  const allAnalysisTags = [
-    ...analysis.sceneTypes,
-    ...analysis.backgroundElements,
-    ...analysis.poiKeywords,
-    ...analysis.spatialStructure,
-  ];
+  const allAnalysisTags = getAnalysisVisualTags(analysis);
 
   // Count how many West Lake trigger tags appear (via expanded matching)
   let triggerCount = 0;
@@ -308,17 +318,26 @@ function calcSceneMatch(analysis: SceneAnalysis, spot: HangzhouSpot): number {
  * Returns a value 0-1 using expanded tag matching.
  */
 function calcElementMatch(analysis: SceneAnalysis, spot: HangzhouSpot): number {
-  const score = softJaccard(analysis.backgroundElements, spot.backgroundElements);
-  debug(`  elementMatch: analysis=[${analysis.backgroundElements}] spot=[${spot.backgroundElements}] → ${score.toFixed(3)}`, {});
+  const analysisTags = getAnalysisVisualTags(analysis);
+  const spotTags = [
+    ...spot.sceneTypes,
+    ...spot.backgroundElements,
+    ...spot.spatialFeatures,
+    ...spot.suitableFor,
+    spot.bestTime,
+    spot.description,
+  ];
+  const score = softJaccard(analysisTags, spotTags);
+  debug(`  elementMatch: analysis=[${analysisTags}] spot=[${spotTags}] → ${score.toFixed(3)}`, {});
   return score;
 }
 
 /**
- * Match AI's spatialStructure against spot's spatialFeatures.
+ * Match Qwen's spatialFeatures against the spot's spatialFeatures.
  */
 function calcSpatialMatch(analysis: SceneAnalysis, spot: HangzhouSpot): number {
-  const score = softJaccard(analysis.spatialStructure, spot.spatialFeatures);
-  debug(`  spatialMatch: analysis=[${analysis.spatialStructure}] spot=[${spot.spatialFeatures}] → ${score.toFixed(3)}`, {});
+  const score = softJaccard(analysis.spatialFeatures, spot.spatialFeatures);
+  debug(`  spatialMatch: analysis=[${analysis.spatialFeatures}] spot=[${spot.spatialFeatures}] → ${score.toFixed(3)}`, {});
   return score;
 }
 
@@ -334,8 +353,11 @@ function calcKeywordMatch(analysis: SceneAnalysis, spot: HangzhouSpot): number {
     spot.address,
     ...spot.sceneTypes,
     ...spot.backgroundElements,
+    ...spot.spatialFeatures,
+    ...spot.suitableFor,
     ...expandTags(spot.sceneTypes),     // also check expanded forms!
     ...expandTags(spot.backgroundElements),
+    spot.bestTime,
     spot.description,
   ].join(' ').toLowerCase();
 
@@ -535,8 +557,9 @@ export function generateReasons(
   }
 
   if (score.elementMatch > 0.3) {
-    const matched = analysis.backgroundElements.filter((e) =>
-      spot.backgroundElements.some((se) => termsMatch(e, se))
+    const matched = getAnalysisVisualTags(analysis).filter((e) =>
+      [...spot.backgroundElements, ...spot.spatialFeatures, ...spot.suitableFor]
+        .some((se) => termsMatch(e, se))
     );
     if (matched.length > 0) {
       reasons.push(`背景元素重合：${matched.slice(0, 3).join('、')}`);
@@ -561,47 +584,4 @@ export function getMarkerSize(finalScore: number): 'lg' | 'md' | 'sm' | 'hidden'
   if (finalScore >= 75) return 'md';
   if (finalScore >= 60) return 'sm';
   return 'hidden';
-}
-
-// =============== Exported Test Helper (Requirement 7) ===============
-
-/**
- * Run a quick test with the specified mock analysisResult.
- * Must be called after hangzhouSpots is available.
- * Call from browser console: __testScore()
- */
-export function runScoreTest(getSpots: () => HangzhouSpot[]) {
-  const testAnalysis: SceneAnalysis = {
-    sceneTypes: ['湖边', '自然风景', '水边人像'],
-    backgroundElements: ['湖面', '树枝', '船', '远山', '小岛'],
-    spatialStructure: ['开阔水面', '前景遮挡', '远景层次'],
-    poiKeywords: ['西湖', '湖边', '公园', '水岸'],
-    shootingMood: ['自然', '安静', '日系'],
-    recommendationHint: '测试',
-  };
-
-  console.log('========== Score Test ==========');
-  console.log('Analysis:', JSON.stringify(testAnalysis, null, 2));
-
-  const spots = getSpots();
-  console.log(`Testing against ${spots.length} spots...`);
-
-  const scored = spots.map((spot) => {
-    const s = calculateSpotScore(testAnalysis, spot, 120.150, 30.246);
-    return { name: spot.name, id: spot.id, ...s };
-  });
-  scored.sort((a, b) => b.finalScore - a.finalScore);
-
-  console.log('========== Results ==========');
-  for (const s of scored) {
-    const bar = '█'.repeat(Math.max(0, Math.round(s.finalScore / 2)));
-    console.log(`  ${String(s.finalScore).padStart(3)} ${bar} ${s.name} (${s.id})`);
-  }
-
-  const top5 = scored.slice(0, 5).map((s) => s.name);
-  console.log(`\n✅ Top 5 recommended: ${top5.join('、')}`);
-  console.log(`Total spots with score > 0: ${scored.filter((s) => s.finalScore > 0).length}`);
-  console.log(`Total spots with score >= 40: ${scored.filter((s) => s.finalScore >= 40).length}`);
-
-  return scored;
 }

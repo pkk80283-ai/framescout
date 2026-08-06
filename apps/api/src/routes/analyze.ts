@@ -32,6 +32,7 @@ const upload = multer({
     callback(null, true);
   },
 });
+const MAX_MULTIPART_REQUEST_BYTES = Math.floor(4.2 * 1024 * 1024);
 
 export type AnalyzeImages = typeof analyzeImagesWithAI;
 
@@ -75,10 +76,18 @@ function uploadImages(req: Request, res: Response, next: NextFunction): void {
   });
 }
 
+function recordMultipartRequestSize(req: Request, res: Response, next: NextFunction): void {
+  const contentLength = Number(req.headers['content-length']);
+  if (Number.isFinite(contentLength)) {
+    res.setHeader('X-Framescout-Request-Bytes', String(contentLength));
+  }
+  next();
+}
+
 export function createAnalyzeRouter(analyzeImages: AnalyzeImages = analyzeImagesWithAI): Router {
   const router = Router();
 
-  router.post('/', uploadImages, async (req: Request, res: Response) => {
+  router.post('/', recordMultipartRequestSize, uploadImages, async (req: Request, res: Response) => {
     const files = req.files as Express.Multer.File[] | undefined;
     if (!files || files.length < 1) {
       res.status(400).json({ success: false, error: '请上传至少 1 张图片' });
@@ -90,6 +99,10 @@ export function createAnalyzeRouter(analyzeImages: AnalyzeImages = analyzeImages
     }
     if (files.some((file) => file.buffer.length === 0 || !hasExpectedSignature(file))) {
       res.status(400).json({ success: false, error: '图片内容无效或格式与声明不一致' });
+      return;
+    }
+    if (files.reduce((total, file) => total + file.buffer.length, 0) > MAX_MULTIPART_REQUEST_BYTES) {
+      res.status(413).json({ success: false, error: '上传请求总体积超过安全限制，请减少照片或更换图片' });
       return;
     }
 
@@ -107,13 +120,29 @@ export function createAnalyzeRouter(analyzeImages: AnalyzeImages = analyzeImages
       const analysis = await analyzeImages(images, sceneCategory);
       res.json({ success: true, analysis });
     } catch (error) {
-      console.error('[analyze] Error:', error);
+      console.error('[analyze] Failed:', error instanceof Error ? error.name : 'UnknownError');
       if (error instanceof AnalysisConfigurationError) {
-        res.status(503).json({ success: false, error: '分析服务尚未配置' });
+        res.status(503).json({
+          success: false,
+          code: 'ANALYSIS_NOT_CONFIGURED',
+          error: '分析服务尚未配置',
+        });
         return;
       }
       if (error instanceof AnalysisProviderError) {
-        res.status(502).json({ success: false, error: '视觉分析服务暂时不可用，请重试' });
+        if (error.code === 'insufficient_quota') {
+          res.status(429).json({
+            success: false,
+            code: 'ANALYSIS_QUOTA_EXCEEDED',
+            error: 'OpenAI API 账户额度不足，请检查 API 账单与余额',
+          });
+          return;
+        }
+        res.status(502).json({
+          success: false,
+          code: 'ANALYSIS_PROVIDER_UNAVAILABLE',
+          error: '视觉分析服务暂时不可用，请重试',
+        });
         return;
       }
       res.status(500).json({ success: false, error: '分析失败，请重试' });

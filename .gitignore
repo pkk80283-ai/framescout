@@ -19,3 +19,14 @@
 # 系统文件
 .DS_Store
 Thumbs.db
+
+# Local Netlify folder
+.netlify
+/deno.lock
+
+# Local API and image debugging artifacts
+/demo.lock
+/public-assets/test-images/westlake-test.png
+/scripts/test-local-image-api.mjs
+/scripts/test-qwen-image.mjs
+/scripts/test-qwen.mjs

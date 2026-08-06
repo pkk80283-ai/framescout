@@ -1,7 +1,29 @@
 [build]
-  base = "apps/web"
-  command = "npm run build"
-  publish = "dist"
+  command = "npm run build:netlify"
+  publish = "apps/web/dist"
+  functions = "apps/api/netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["express", "multer", "openai", "serverless-http"]
+
+
+[dev]
+  port = 8888
+  publish = "apps/web/dist"
+  autoLaunch = false
+
+[[redirects]]
+  from = "/health"
+  to = "/.netlify/functions/api/health"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"

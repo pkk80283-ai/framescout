@@ -1,21 +1,7 @@
-import type { SceneAnalysis, SceneCategory } from '../types';
-import { compressImagesForAnalysis } from '../utils/compressImages';
-import { getConfiguredApiBaseUrl } from './apiConfig';
+import type { QwenVisionAnalysis, SceneAnalysis } from '../types';
+import { compressImageToDataUrl } from '../utils/compressImages';
 
 // =============== Public API ===============
-
-export type AnalysisProgress = {
-  step: number;
-  label: string;
-  partial?: Partial<SceneAnalysis>;
-};
-
-export class AnalysisConfigurationError extends Error {
-  constructor() {
-    super('VITE_API_BASE_URL is not configured');
-    this.name = 'AnalysisConfigurationError';
-  }
-}
 
 export class AnalysisCompressionError extends Error {
   public readonly cause?: unknown;
@@ -27,110 +13,133 @@ export class AnalysisCompressionError extends Error {
   }
 }
 
+export class AnalysisRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+    public readonly cause?: unknown,
+  ) {
+    super(message);
+    this.name = 'AnalysisRequestError';
+  }
+}
+
 /**
- * Analyze uploaded images via the backend API.
+ * Analyze one uploaded image via the same-origin Netlify Function.
  *
- * @param files        - 1-9 image files
- * @param onProgress   - Optional callback for progressive step updates
- * @returns SceneAnalysis with the new 6-field structure
+ * @returns A safely normalized Qwen result adapted to the existing spot matcher.
  */
-export async function analyzeImages(
-  files: File[],
-  sceneCategory: SceneCategory,
-  onProgress?: (p: AnalysisProgress) => void
-): Promise<SceneAnalysis> {
-  if (files.length < 1 || files.length > 9) {
-    throw new Error('Analyze requires 1-9 images');
-  }
-
-  const apiBaseUrl = getConfiguredApiBaseUrl();
-  if (!apiBaseUrl) {
-    throw new AnalysisConfigurationError();
-  }
-
-  let uploadFiles: File[];
+export async function analyzeImage(file: File): Promise<SceneAnalysis> {
+  let image: `data:image/jpeg;base64,${string}`;
   try {
-    uploadFiles = await compressImagesForAnalysis(files);
+    image = await compressImageToDataUrl(file);
   } catch (error) {
     throw new AnalysisCompressionError(error);
   }
 
-  const formData = new FormData();
-  uploadFiles.forEach((file) => formData.append('images', file, file.name));
-  formData.append('sceneCategory', sceneCategory);
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch('/.netlify/functions/analyze-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new AnalysisRequestError(`Image analysis failed with ${response.status}`, response.status);
+    }
 
-  const response = await fetch(`${apiBaseUrl}/api/analyze`, {
-    method: 'POST',
-    body: formData,
-  });
-  if (!response.ok) throw new Error(`Analyze request failed with ${response.status}`);
+    const data: unknown = await response.json();
+    if (!isAnalyzeResponse(data)) throw new AnalysisRequestError('Image analysis response is invalid');
 
-  const data: unknown = await response.json();
-  if (!isAnalyzeResponse(data)) throw new Error('Analyze response is invalid');
-
-  saveToStorage(data.analysis);
-  await simulateProgress(data.analysis, onProgress);
-  return data.analysis;
+    const analysis = toSceneAnalysis(normalizeQwenAnalysis(data.analysis));
+    saveToStorage(analysis);
+    return analysis;
+  } catch (error) {
+    if (error instanceof AnalysisRequestError) throw error;
+    throw new AnalysisRequestError('Image analysis request failed', undefined, error);
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 // =============== Internal ===============
 
-function isAnalyzeResponse(value: unknown): value is { success: true; analysis: SceneAnalysis } {
+function isAnalyzeResponse(
+  value: unknown,
+): value is { success: true; model: string; analysis: unknown } {
   if (typeof value !== 'object' || value === null) return false;
   const response = value as Record<string, unknown>;
-  if (response.success !== true || typeof response.analysis !== 'object' || response.analysis === null) return false;
+  return response.success === true &&
+    typeof response.model === 'string' &&
+    typeof response.analysis === 'object' &&
+    response.analysis !== null;
+}
 
-  const analysis = response.analysis as Record<string, unknown>;
-  return Array.isArray(analysis.sceneTypes) &&
-    Array.isArray(analysis.backgroundElements) &&
-    Array.isArray(analysis.spatialStructure) &&
-    Array.isArray(analysis.poiKeywords) &&
-    Array.isArray(analysis.shootingMood) &&
-    typeof analysis.recommendationHint === 'string';
+function safeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean))];
+}
+
+function normalizeQwenAnalysis(value: unknown): QwenVisionAnalysis {
+  const raw = typeof value === 'object' && value !== null
+    ? value as Record<string, unknown>
+    : {};
+  const confidence = typeof raw.confidence === 'number' && Number.isFinite(raw.confidence)
+    ? Math.max(0, Math.min(1, raw.confidence))
+    : 0.5;
+
+  return {
+    sceneTypes: safeStringArray(raw.sceneTypes),
+    backgroundElements: safeStringArray(raw.backgroundElements),
+    architecture: safeStringArray(raw.architecture),
+    terrain: safeStringArray(raw.terrain),
+    vegetation: safeStringArray(raw.vegetation),
+    lighting: safeStringArray(raw.lighting),
+    colorTone: safeStringArray(raw.colorTone),
+    spatialFeatures: safeStringArray(raw.spatialFeatures),
+    recommendedStyles: safeStringArray(raw.recommendedStyles),
+    confidence,
+  };
+}
+
+function uniqueTags(...groups: string[][]): string[] {
+  return [...new Set(groups.flat())];
+}
+
+/** Maps all nine Qwen tag groups into fields consumed by the existing matcher. */
+export function toSceneAnalysis(vision: QwenVisionAnalysis): SceneAnalysis {
+  const poiKeywords = uniqueTags(
+    vision.sceneTypes,
+    vision.backgroundElements,
+    vision.architecture,
+    vision.terrain,
+    vision.vegetation,
+    vision.lighting,
+    vision.colorTone,
+    vision.spatialFeatures,
+    vision.recommendedStyles,
+  );
+  const shootingMood = uniqueTags(vision.lighting, vision.colorTone, vision.recommendedStyles);
+  const summaryTags = uniqueTags(vision.recommendedStyles, vision.sceneTypes).slice(0, 3);
+
+  return {
+    ...vision,
+    spatialStructure: [...vision.spatialFeatures],
+    poiKeywords,
+    shootingMood,
+    recommendationHint: summaryTags.length > 0
+      ? `将根据 ${summaryTags.join('、')} 等真实画面特征匹配摄影地点。`
+      : '已完成画面分析，将根据识别到的视觉特征匹配摄影地点。',
+  };
 }
 
 function saveToStorage(analysis: SceneAnalysis): void {
   const json = JSON.stringify(analysis);
   sessionStorage.setItem('framescour_analysis', json);
   localStorage.setItem('framescour_analysis', json);
-}
-
-async function simulateProgress(
-  result: SceneAnalysis,
-  onProgress?: (p: AnalysisProgress) => void
-): Promise<void> {
-  const steps: { label: string; partial: Partial<SceneAnalysis> }[] = [
-    {
-      label: '正在识别场景类型...',
-      partial: { sceneTypes: result.sceneTypes },
-    },
-    {
-      label: '正在提取背景元素...',
-      partial: {
-        sceneTypes: result.sceneTypes,
-        backgroundElements: result.backgroundElements,
-        spatialStructure: result.spatialStructure,
-      },
-    },
-    {
-      label: '正在匹配杭州地点...',
-      partial: {
-        sceneTypes: result.sceneTypes,
-        backgroundElements: result.backgroundElements,
-        spatialStructure: result.spatialStructure,
-        poiKeywords: result.poiKeywords,
-        shootingMood: result.shootingMood,
-      },
-    },
-    {
-      label: '正在生成踩点地图...',
-      partial: result,
-    },
-  ];
-
-  for (let i = 0; i < steps.length; i++) {
-    const delay = 800 + i * 300 + Math.random() * 400;
-    await new Promise((r) => setTimeout(r, delay));
-    onProgress?.({ step: i + 1, label: steps[i].label, partial: steps[i].partial });
-  }
 }
